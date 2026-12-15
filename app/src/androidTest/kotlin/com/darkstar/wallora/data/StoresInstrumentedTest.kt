@@ -3,6 +3,8 @@ package com.darkstar.wallora.data
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.darkstar.wallora.model.AccentGradient
+import com.darkstar.wallora.model.AccentStyle
 import com.darkstar.wallora.model.ThemeMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -41,12 +43,22 @@ class StoresInstrumentedTest {
     fun preferencesStorePersistsThemeDynamicColorsAndDownloadUri() {
         val store = PreferencesStore(context)
         store.updateThemeMode(ThemeMode.DARK)
+        store.updatePureBlack(true)
         store.updateDynamicColors(false)
+        store.updateCustomColor(0xFF42A5F5.toInt())
+        store.updateAccentStyle(AccentStyle.GRADIENT)
+        store.updateAccentGradient(AccentGradient.OCEAN)
+        store.updateLiquidGlass(false)
         store.updateDownloadLocationUri("content://tree/test")
 
         val reloaded = PreferencesStore(context)
         assertEquals(ThemeMode.DARK, reloaded.themeMode)
+        assertTrue(reloaded.pureBlack)
         assertFalse(reloaded.dynamicColors)
+        assertEquals(0xFF42A5F5.toInt(), reloaded.customColor)
+        assertEquals(AccentStyle.GRADIENT, reloaded.accentStyle)
+        assertEquals(AccentGradient.OCEAN, reloaded.accentGradient)
+        assertFalse(reloaded.liquidGlass)
         assertEquals("content://tree/test", reloaded.downloadLocationUri)
     }
 }

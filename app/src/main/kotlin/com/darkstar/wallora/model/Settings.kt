@@ -11,3 +11,24 @@ enum class WallpaperTarget(val label: String) {
     LOCK("Lock screen"),
     BOTH("Home & lock screen"),
 }
+
+enum class AccentStyle {
+    SOLID,
+    GRADIENT,
+}
+
+enum class AccentGradient {
+    SUNSET,
+    OCEAN,
+    AURORA,
+    PURPLE_HAZE,
+    PEACH,
+    EMERALD,
+    CHERRY,
+    ROYAL,
+    AMBER,
+    MINT,
+    ROSE,
+    INDIGO,
+    CUSTOM,
+}

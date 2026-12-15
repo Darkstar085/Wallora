@@ -24,7 +24,7 @@ class MainActivity : ComponentActivity() {
         handleUpdateIntent(intent)
         val preferences = (application as WalloraApplication).preferences
         setContent {
-            WalloraTheme(themeMode = preferences.themeMode, dynamicColors = preferences.dynamicColors) { WalloraApp(preferences) }
+            WalloraTheme(preferences = preferences) { WalloraApp(preferences) }
         }
     }
 
