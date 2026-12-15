@@ -26,7 +26,9 @@ def flatten(payload, key):
 
 
 def delete(path):
-    subprocess.run(["gh", "api", "--method", "DELETE", path], check=True)
+    result = subprocess.run(["gh", "api", "--method", "DELETE", path], capture_output=True, text=True)
+    if result.returncode != 0:
+        print(f"Skipping delete for {path}: {result.stderr.strip() or result.returncode}")
 
 
 def cache_type(key):

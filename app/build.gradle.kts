@@ -49,6 +49,12 @@ android {
 
     buildTypes {
         getByName("release") {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             if (!keystorePath.isNullOrBlank() &&
                 !keystorePassword.isNullOrBlank() &&
                 !keyAliasValue.isNullOrBlank() &&
@@ -82,7 +88,9 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
     implementation("io.coil-kt.coil3:coil-compose:3.6.0")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.6.0")
-    implementation("com.squareup.moshi:moshi-kotlin:1.15.2")
+    implementation("io.github.itshedimisawi:vitro:0.1.0")
+    implementation("com.airbnb.android:lottie-compose:6.7.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

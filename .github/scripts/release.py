@@ -32,7 +32,8 @@ def latest_tag():
 def output(value):
     path = os.environ.get("GITHUB_OUTPUT")
     if path:
-        Path(path).write_text(value, encoding="utf-8")
+        with Path(path).open("a", encoding="utf-8") as fh:
+            fh.write(value)
 
 def validate():
     name, code = version()
@@ -92,7 +93,8 @@ def prepare():
     shutil.copy2(apk, target)
     output_path = os.environ.get("GITHUB_OUTPUT")
     if output_path:
-        Path(output_path).write_text(f"apk={target.name}\n", encoding="utf-8")
+        with Path(output_path).open("a", encoding="utf-8") as fh:
+            fh.write(f"apk={target.name}\n")
     print(target.name)
 
 def publish():
