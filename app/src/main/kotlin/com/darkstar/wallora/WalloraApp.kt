@@ -1,5 +1,6 @@
 package com.darkstar.wallora
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -24,26 +26,31 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.darkstar.wallora.R
-import com.darkstar.wallora.data.FavoriteStore
-import com.darkstar.wallora.data.ImageCacheManager
 import com.darkstar.wallora.data.PreferencesStore
-import com.darkstar.wallora.data.WallpaperRepository
 import com.darkstar.wallora.model.Wallpaper
 import com.darkstar.wallora.ui.components.LocalImageCacheManager
 import com.darkstar.wallora.ui.favorites.FavoritesScreen
 import com.darkstar.wallora.ui.home.HomeScreen
 import com.darkstar.wallora.ui.preview.WallpaperPreviewScreen
 import com.darkstar.wallora.ui.settings.SettingsScreen
+import com.darkstar.wallora.ui.theme.LocalGlassBackdrop
+import com.darkstar.wallora.ui.theme.LocalLiquidGlassEnabled
+import com.darkstar.wallora.ui.theme.walloraGlass
+import io.github.itshedimisawi.vitro.Glass
+import io.github.itshedimisawi.vitro.glassBackdrop
+import io.github.itshedimisawi.vitro.rememberGlassBackdrop
 
 private enum class AppTab { HOME, FAVORITES, SETTINGS;
     @Composable fun label(): String = when (this) { HOME -> stringResource(R.string.tab_home); FAVORITES -> stringResource(R.string.tab_favorites); SETTINGS -> stringResource(R.string.tab_settings) }
@@ -51,18 +58,35 @@ private enum class AppTab { HOME, FAVORITES, SETTINGS;
 
 @Composable
 fun WalloraApp(preferences: PreferencesStore) {
-    val context = LocalContext.current.applicationContext
-    val repository = remember { WallpaperRepository(context) }
-    val favorites = remember { FavoriteStore(context) }
-    val imageCache = remember { ImageCacheManager(context) }
+    val app = LocalContext.current.applicationContext as WalloraApplication
+    val repository = app.repository
+    val favorites = app.favorites
+    val imageCache = app.imageCache
+    val stateHolder = rememberSaveableStateHolder()
     var selectedTab by remember { mutableStateOf(AppTab.HOME) }
     var selectedWallpaper by remember { mutableStateOf<Wallpaper?>(null) }
+    var supportSheetVisible by remember { mutableStateOf(false) }
     val favoriteIds by favorites.favoriteIds.collectAsState()
+    val glassBackdrop = rememberGlassBackdrop()
+    val liquidGlass = LocalLiquidGlassEnabled.current
 
-    CompositionLocalProvider(LocalImageCacheManager provides imageCache) {
+    CompositionLocalProvider(
+        LocalImageCacheManager provides imageCache,
+        LocalGlassBackdrop provides glassBackdrop,
+    ) {
         Scaffold(bottomBar = {
-            if (selectedWallpaper == null) {
-                Surface(Modifier.fillMaxWidth().padding(horizontal = dimensionResource(R.dimen.bottom_bar_horizontal_padding), vertical = dimensionResource(R.dimen.bottom_bar_vertical_padding)), shape = RoundedCornerShape(dimensionResource(R.dimen.bottom_bar_corner_radius)), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.96f), tonalElevation = dimensionResource(R.dimen.bottom_bar_elevation)) {
+            if (selectedWallpaper == null && !supportSheetVisible) {
+                val barShape = RoundedCornerShape(dimensionResource(R.dimen.bottom_bar_corner_radius))
+                Surface(
+                    Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = dimensionResource(R.dimen.bottom_bar_horizontal_padding), vertical = dimensionResource(R.dimen.bottom_bar_vertical_padding))
+                        .walloraGlass(shape = barShape, glass = Glass.Regular.interactive()),
+                    shape = barShape,
+                    color = if (liquidGlass) Color.Transparent else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.96f),
+                    tonalElevation = if (liquidGlass) 0.dp else dimensionResource(R.dimen.bottom_bar_elevation),
+                ) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = dimensionResource(R.dimen.bottom_bar_content_horizontal_padding), vertical = dimensionResource(R.dimen.bottom_bar_content_vertical_padding)), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                         AppTab.entries.forEach { tab ->
                             val selected = selectedTab == tab
@@ -78,19 +102,20 @@ fun WalloraApp(preferences: PreferencesStore) {
                 }
             }
         }) { padding ->
-            Box(Modifier.fillMaxSize()) {
-                AppTab.entries.forEach { tab ->
-                    val selected = selectedTab == tab
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .alpha(if (selected) 1f else 0f)
-                            .zIndex(if (selected) 1f else 0f)
-                    ) {
-                        when (tab) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .glassBackdrop(glassBackdrop)
+                    .background(MaterialTheme.colorScheme.background),
+            ) {
+                if (selectedWallpaper == null) {
+                    stateHolder.SaveableStateProvider(selectedTab) {
+                        when (selectedTab) {
                             AppTab.HOME -> HomeScreen(repository, favorites, padding) { selectedWallpaper = it }
                             AppTab.FAVORITES -> FavoritesScreen(repository, favorites, padding) { selectedWallpaper = it }
-                            AppTab.SETTINGS -> SettingsScreen(padding, preferences, imageCache)
+                            AppTab.SETTINGS -> CompositionLocalProvider(LocalLiquidGlassEnabled provides false) {
+                                SettingsScreen(padding, preferences, imageCache) { supportSheetVisible = it }
+                            }
                         }
                     }
                 }

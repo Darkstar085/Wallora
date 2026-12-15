@@ -35,7 +35,11 @@ import coil3.compose.SubcomposeAsyncImage
 import com.darkstar.wallora.R
 import com.darkstar.wallora.data.FavoriteStore
 import com.darkstar.wallora.data.ImageCacheManager
+import com.darkstar.wallora.data.WallpaperRepository
 import com.darkstar.wallora.model.Wallpaper
+import com.darkstar.wallora.ui.theme.LocalLiquidGlassEnabled
+import com.darkstar.wallora.ui.theme.walloraGlass
+import io.github.itshedimisawi.vitro.Glass
 
 val LocalImageCacheManager = staticCompositionLocalOf<ImageCacheManager> { error("ImageCacheManager is not provided") }
 
@@ -46,7 +50,8 @@ fun WallpaperCard(wallpaper: Wallpaper, favoriteStore: FavoriteStore, onClick: (
     Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().height(dimensionResource(R.dimen.card_height)), shape = RoundedCornerShape(dimensionResource(R.dimen.card_corner_radius)), color = MaterialTheme.colorScheme.surfaceVariant) {
         Box {
             WallpaperImage(wallpaper, Modifier.fillMaxSize(), ContentScale.Crop)
-            IconButton(onClick = { favoriteStore.toggle(wallpaper.id) }, modifier = Modifier.align(Alignment.TopEnd).padding(dimensionResource(R.dimen.favorite_button_padding)).background(colorResource(R.color.favorite_scrim), CircleShape)) {
+            val favBg = if (LocalLiquidGlassEnabled.current) androidx.compose.ui.graphics.Color.Transparent else colorResource(R.color.favorite_scrim)
+            IconButton(onClick = { favoriteStore.toggle(wallpaper.id) }, modifier = Modifier.align(Alignment.TopEnd).padding(dimensionResource(R.dimen.favorite_button_padding)).walloraGlass(CircleShape, Glass.Clear.dimmed().interactive()).background(favBg, CircleShape)) {
                 Icon(if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, contentDescription = stringResource(if (favorite) R.string.remove_from_favorites else R.string.add_to_favorites), tint = colorResource(R.color.preview_text))
             }
         }

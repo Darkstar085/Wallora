@@ -31,12 +31,15 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +49,7 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.integerResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.darkstar.wallora.R
@@ -54,28 +58,46 @@ import com.darkstar.wallora.data.WallpaperRepository
 import com.darkstar.wallora.model.Wallpaper
 import com.darkstar.wallora.ui.components.WallpaperCard
 import com.darkstar.wallora.ui.components.WallpaperImage
+import com.darkstar.wallora.ui.theme.LocalLiquidGlassEnabled
+import com.darkstar.wallora.ui.theme.walloraGlass
+import io.github.itshedimisawi.vitro.Glass
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun HomeScreen(repository: WallpaperRepository, favoriteStore: FavoriteStore, contentPadding: PaddingValues, onWallpaperClick: (Wallpaper) -> Unit) {
-    var wallpapers by remember { mutableStateOf<List<Wallpaper>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
+    val scope = rememberCoroutineScope()
+    val initialWallpapers = remember { repository.peekSessionWallpapers() }
+    var wallpapers by remember { mutableStateOf(initialWallpapers.orEmpty()) }
+    var loading by remember { mutableStateOf(initialWallpapers == null) }
+    var refreshing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var selectedCategory by remember { mutableStateOf("All") }
+    var selectedCategory by rememberSaveable { mutableStateOf("All") }
     val loadErrorFallback = stringResource(R.string.unable_to_load_wallpapers)
     val loadingPlaceholderCount = integerResource(R.integer.loading_placeholder_count)
 
     fun load() { loading = true; error = null }
+    fun refresh() {
+        if (refreshing) return
+        refreshing = true
+        scope.launch {
+            repository.getSessionWallpapers(forceRefresh = true)
+                .onSuccess { wallpapers = it; error = null }
+                .onFailure { if (wallpapers.isEmpty()) error = it.message ?: loadErrorFallback }
+            refreshing = false
+        }
+    }
     LaunchedEffect(loading) {
         if (!loading) return@LaunchedEffect
-        repository.getWallpapers().onSuccess { wallpapers = it; loading = false }.onFailure { error = it.message ?: loadErrorFallback; loading = false }
+        repository.getSessionWallpapers().onSuccess { wallpapers = it; loading = false }.onFailure { error = it.message ?: loadErrorFallback; loading = false }
     }
 
     val categories = remember(wallpapers) { listOf("All") + wallpapers.map { it.category }.distinct().sorted() }
-    val filtered = wallpapers.filter { selectedCategory == "All" || it.category == selectedCategory }
-    val randomized = remember(wallpapers) { wallpapers.shuffled() }
-    val displayedWallpapers = if (selectedCategory == "All") randomized else filtered
+    val displayedWallpapers = remember(wallpapers, selectedCategory) {
+        if (selectedCategory == "All") wallpapers else wallpapers.filter { it.category == selectedCategory }
+    }
 
+    PullToRefreshBox(isRefreshing = refreshing, onRefresh = ::refresh, modifier = Modifier.fillMaxSize()) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(2), modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = dimensionResource(R.dimen.screen_horizontal_padding), top = contentPadding.calculateTopPadding() + dimensionResource(R.dimen.home_top_spacing), end = dimensionResource(R.dimen.screen_horizontal_padding), bottom = contentPadding.calculateBottomPadding() + dimensionResource(R.dimen.screen_vertical_padding)),
@@ -99,9 +121,29 @@ fun HomeScreen(repository: WallpaperRepository, favoriteStore: FavoriteStore, co
                     Text("${categories.size - 1}", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.height(dimensionResource(R.dimen.tiny_spacing)))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.tiny_spacing))) {
+                LazyRow(
+                    contentPadding = PaddingValues(start = 2.dp, end = 18.dp),
+                    horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.tiny_spacing)),
+                ) {
                     lazyItems(categories) { category ->
-                        Surface(onClick = { selectedCategory = category }, shape = RoundedCornerShape(dimensionResource(R.dimen.category_corner_radius)), color = if (selectedCategory == category) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant, contentColor = if (selectedCategory == category) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface) {
+                        val chipShape = RoundedCornerShape(dimensionResource(R.dimen.category_corner_radius))
+                        val isSelected = selectedCategory == category
+                        val liquidGlass = LocalLiquidGlassEnabled.current
+                        Surface(
+                            onClick = { selectedCategory = category },
+                            modifier = Modifier.walloraGlass(
+                                shape = chipShape,
+                                glass = if (isSelected) Glass.Regular.interactive() else Glass.Clear.interactive(),
+                                drawBorder = false,
+                            ),
+                            shape = chipShape,
+                            color = when {
+                                isSelected -> MaterialTheme.colorScheme.primary
+                                liquidGlass -> androidx.compose.ui.graphics.Color.White.copy(alpha = 0.12f)
+                                else -> MaterialTheme.colorScheme.surfaceVariant
+                            },
+                            contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                        ) {
                             Text(category, Modifier.padding(horizontal = dimensionResource(R.dimen.chip_horizontal_padding), vertical = dimensionResource(R.dimen.chip_vertical_padding)))
                         }
                     }
@@ -111,7 +153,8 @@ fun HomeScreen(repository: WallpaperRepository, favoriteStore: FavoriteStore, co
                 Spacer(Modifier.height(dimensionResource(R.dimen.small_spacing)))
             }
         }
-        if (loading) items(loadingPlaceholderCount) { LoadingGridItem() } else items(displayedWallpapers) { wallpaper -> WallpaperCard(wallpaper, favoriteStore) { onWallpaperClick(wallpaper) } }
+        if (loading) items(loadingPlaceholderCount) { LoadingGridItem() } else items(displayedWallpapers, key = { it.id }) { wallpaper -> WallpaperCard(wallpaper, favoriteStore) { onWallpaperClick(wallpaper) } }
+    }
     }
 }
 
@@ -131,7 +174,8 @@ private fun FeaturedCarousel(wallpapers: List<Wallpaper>, favoriteStore: Favorit
         Surface(onClick = { onWallpaperClick(wallpaper) }, modifier = Modifier.fillMaxSize(), shape = RoundedCornerShape(dimensionResource(R.dimen.featured_corner_radius)), color = MaterialTheme.colorScheme.surfaceVariant) {
             Box {
                 WallpaperImage(wallpaper, Modifier.fillMaxSize(), ContentScale.Crop)
-                IconButton(onClick = { favoriteStore.toggle(wallpaper.id) }, modifier = Modifier.align(Alignment.TopEnd).padding(dimensionResource(R.dimen.favorite_button_padding)).background(colorResource(R.color.favorite_scrim), CircleShape)) {
+                val favBg = if (LocalLiquidGlassEnabled.current) androidx.compose.ui.graphics.Color.Transparent else colorResource(R.color.favorite_scrim)
+                IconButton(onClick = { favoriteStore.toggle(wallpaper.id) }, modifier = Modifier.align(Alignment.TopEnd).padding(dimensionResource(R.dimen.favorite_button_padding)).walloraGlass(CircleShape, Glass.Clear.dimmed().interactive()).background(favBg, CircleShape)) {
                     Icon(if (wallpaper.id in favoriteIds) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, contentDescription = stringResource(if (wallpaper.id in favoriteIds) R.string.remove_from_favorites else R.string.add_to_favorites), tint = colorResource(R.color.preview_text))
                 }
             }

@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,13 +34,14 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -47,6 +49,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
@@ -64,7 +68,14 @@ import com.darkstar.wallora.data.WallpaperDownloader
 import com.darkstar.wallora.data.WallpaperRepository
 import com.darkstar.wallora.model.Wallpaper
 import com.darkstar.wallora.model.WallpaperTarget
+import com.darkstar.wallora.ui.components.WalloraGlassDialog
 import com.darkstar.wallora.ui.components.WallpaperImage
+import com.darkstar.wallora.ui.theme.LocalGlassBackdrop
+import com.darkstar.wallora.ui.theme.LocalLiquidGlassEnabled
+import com.darkstar.wallora.ui.theme.walloraGlass
+import io.github.itshedimisawi.vitro.Glass
+import io.github.itshedimisawi.vitro.glassBackdrop
+import io.github.itshedimisawi.vitro.rememberGlassBackdrop
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -79,6 +90,8 @@ fun WallpaperPreviewScreen(wallpaper: Wallpaper, isFavorite: Boolean, preference
     var resultMessage by remember { mutableStateOf<String?>(null) }
     var showTargetDialog by remember { mutableStateOf(false) }
     var showInfoDialog by remember { mutableStateOf(false) }
+    var showOverlay by remember { mutableStateOf(true) }
+    var zoomScale by remember { mutableFloatStateOf(1f) }
 
     LaunchedEffect(Unit) { repository.getWallpapers().onSuccess { if (it.isNotEmpty()) wallpapers = it } }
     val pagerState = rememberPagerState(pageCount = { wallpapers.size })
@@ -95,10 +108,10 @@ fun WallpaperPreviewScreen(wallpaper: Wallpaper, isFavorite: Boolean, preference
         scope.launch {
             WallpaperDownloader(context).download(currentWallpaper, preferences.downloadLocationUri)
                 .onSuccess { uri ->
-                    resultMessage = "Saved ${currentWallpaper.filename}"
+                    resultMessage = context.getString(R.string.saved_wallpaper, currentWallpaper.filename)
                     NotificationHelper.showDownloadComplete(context, uri, currentWallpaper.filename)
                 }
-                .onFailure { resultMessage = it.message ?: "Couldn't download wallpaper" }
+                .onFailure { resultMessage = it.message ?: context.getString(R.string.couldnt_download_wallpaper) }
             downloading = false
         }
     }
@@ -132,28 +145,84 @@ fun WallpaperPreviewScreen(wallpaper: Wallpaper, isFavorite: Boolean, preference
         }
     }
 
+    val previewBackdrop = rememberGlassBackdrop()
+
+    CompositionLocalProvider(LocalGlassBackdrop provides previewBackdrop) {
     Surface(Modifier.fillMaxSize(), color = colorResource(R.color.preview_background)) {
         Box(Modifier.fillMaxSize()) {
-            HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page -> WallpaperImage(wallpapers[page], Modifier.fillMaxSize(), ContentScale.Crop) }
+            HorizontalPager(state = pagerState, userScrollEnabled = zoomScale == 1f, modifier = Modifier.fillMaxSize().glassBackdrop(previewBackdrop)) { page ->
+                WallpaperImage(
+                    wallpapers[page],
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer(scaleX = zoomScale, scaleY = zoomScale)
+                        .pointerInput(page) {
+                            detectTapGestures(
+                                onTap = { showOverlay = !showOverlay },
+                                onDoubleTap = { zoomScale = if (zoomScale > 1f) 1f else 2f },
+                            )
+                        },
+                    ContentScale.Crop,
+                )
+            }
+            if (showOverlay) {
             Box(Modifier.fillMaxWidth().align(Alignment.BottomCenter).background(Brush.verticalGradient(listOf(colorResource(R.color.transparent), colorResource(R.color.preview_overlay)))).padding(dimensionResource(R.dimen.preview_content_padding))) {
                 Column {
                     Text(currentWallpaper.title, color = colorResource(R.color.preview_text), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.size(dimensionResource(R.dimen.preview_content_spacing)))
+                    val liquidGlass = LocalLiquidGlassEnabled.current
+                    val actionBg = if (liquidGlass) androidx.compose.ui.graphics.Color.Transparent else colorResource(R.color.favorite_button_light_scrim)
                     Row(horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.preview_button_spacing)), verticalAlignment = Alignment.CenterVertically) {
-                        Button(onClick = { showTargetDialog = true }, enabled = !applying && !downloading, modifier = Modifier.weight(1f)) { if (applying) CircularProgressIndicator(modifier = Modifier.size(dimensionResource(R.dimen.preview_button_icon_size)), strokeWidth = dimensionResource(R.dimen.progress_stroke_width)) else Text(stringResource(R.string.set_wallpaper)) }
-                        IconButton(onClick = ::downloadWallpaper, enabled = !downloading, modifier = Modifier.size(dimensionResource(R.dimen.preview_favorite_size)).background(colorResource(R.color.favorite_button_light_scrim), CircleShape)) { if (downloading) CircularProgressIndicator(modifier = Modifier.size(dimensionResource(R.dimen.preview_button_icon_size)), strokeWidth = dimensionResource(R.dimen.progress_stroke_width)) else Icon(Icons.Outlined.Download, contentDescription = stringResource(R.string.download), tint = colorResource(R.color.preview_text)) }
-                        IconButton(onClick = { showInfoDialog = true }, modifier = Modifier.size(dimensionResource(R.dimen.preview_favorite_size)).background(colorResource(R.color.favorite_button_light_scrim), CircleShape)) { Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.info), tint = colorResource(R.color.preview_text)) }
-                        IconButton(onClick = { favorite = !favorite; onToggleFavorite(currentWallpaper.id) }, modifier = Modifier.size(dimensionResource(R.dimen.preview_favorite_size)).background(colorResource(R.color.favorite_button_light_scrim), CircleShape)) { Icon(if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, contentDescription = stringResource(R.string.favorite), tint = colorResource(R.color.preview_text)) }
+                        Button(onClick = { showTargetDialog = true }, enabled = !applying && !downloading, modifier = Modifier.weight(1f).walloraGlass(glass = Glass.Regular.interactive())) { if (applying) CircularProgressIndicator(modifier = Modifier.size(dimensionResource(R.dimen.preview_button_icon_size)), strokeWidth = dimensionResource(R.dimen.progress_stroke_width)) else Text(stringResource(R.string.set_wallpaper)) }
+                        IconButton(onClick = ::downloadWallpaper, enabled = !downloading, modifier = Modifier.size(dimensionResource(R.dimen.preview_favorite_size)).walloraGlass(CircleShape, Glass.Clear.dimmed().interactive()).background(actionBg, CircleShape)) { if (downloading) CircularProgressIndicator(modifier = Modifier.size(dimensionResource(R.dimen.preview_button_icon_size)), strokeWidth = dimensionResource(R.dimen.progress_stroke_width)) else Icon(Icons.Outlined.Download, contentDescription = stringResource(R.string.download), tint = colorResource(R.color.preview_text)) }
+                        IconButton(onClick = { showInfoDialog = true }, modifier = Modifier.size(dimensionResource(R.dimen.preview_favorite_size)).walloraGlass(CircleShape, Glass.Clear.dimmed().interactive()).background(actionBg, CircleShape)) { Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.info), tint = colorResource(R.color.preview_text)) }
+                        IconButton(onClick = { favorite = !favorite; onToggleFavorite(currentWallpaper.id) }, modifier = Modifier.size(dimensionResource(R.dimen.preview_favorite_size)).walloraGlass(CircleShape, Glass.Clear.dimmed().interactive()).background(actionBg, CircleShape)) { Icon(if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, contentDescription = stringResource(R.string.favorite), tint = colorResource(R.color.preview_text)) }
                     }
                     resultMessage?.let { Spacer(Modifier.size(dimensionResource(R.dimen.tiny_spacing))); Text(it, color = colorResource(R.color.preview_text), style = MaterialTheme.typography.bodySmall) }
                 }
             }
-            IconButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(dimensionResource(R.dimen.preview_back_padding)).background(colorResource(R.color.favorite_scrim), CircleShape)) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.back), tint = colorResource(R.color.preview_text)) }
+            IconButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(dimensionResource(R.dimen.preview_back_padding)).walloraGlass(CircleShape, Glass.Clear.dimmed().interactive()).background(if (LocalLiquidGlassEnabled.current) androidx.compose.ui.graphics.Color.Transparent else colorResource(R.color.favorite_scrim), CircleShape)) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.back), tint = colorResource(R.color.preview_text)) }
+            }
         }
     }
 
-    if (showTargetDialog) AlertDialog(onDismissRequest = { showTargetDialog = false }, title = { Text(stringResource(R.string.set_wallpaper)) }, text = { Column { WallpaperTarget.entries.forEach { target -> Row(Modifier.fillMaxWidth().clickable { applyWallpaper(target) }.padding(vertical = dimensionResource(R.dimen.settings_dialog_row_padding)), verticalAlignment = Alignment.CenterVertically) { RadioButton(false, { applyWallpaper(target) }); Text(target.label(context), Modifier.padding(start = dimensionResource(R.dimen.settings_dialog_label_padding))) } } } }, confirmButton = { TextButton(onClick = { showTargetDialog = false }) { Text(stringResource(R.string.cancel)) } })
-    if (showInfoDialog) AlertDialog(onDismissRequest = { showInfoDialog = false }, title = { Text(currentWallpaper.title) }, text = { Column(verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.tiny_spacing))) { Text("Filename: ${currentWallpaper.filename}"); Text("Dimensions: ${currentWallpaper.width} × ${currentWallpaper.height}"); Text("File size: ${formatBytes(currentWallpaper.fileSizeBytes)}"); Text("Format: ${currentWallpaper.format.uppercase(Locale.US)}") } }, confirmButton = { TextButton(onClick = { showInfoDialog = false }) { Text(stringResource(R.string.close)) } })
+    if (showTargetDialog) {
+        WalloraGlassDialog(onDismiss = { showTargetDialog = false }) {
+            Text(stringResource(R.string.set_wallpaper), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.size(dimensionResource(R.dimen.small_spacing)))
+            WallpaperTarget.entries.forEach { target ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { applyWallpaper(target) }
+                        .padding(vertical = dimensionResource(R.dimen.settings_dialog_row_padding)),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(target.label(context), Modifier.padding(start = dimensionResource(R.dimen.settings_dialog_label_padding)))
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { showTargetDialog = false }) { Text(stringResource(R.string.cancel)) }
+            }
+        }
+    }
+    if (showInfoDialog) {
+        WalloraGlassDialog(onDismiss = { showInfoDialog = false }) {
+            Text(currentWallpaper.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.size(dimensionResource(R.dimen.small_spacing)))
+            Column(verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.tiny_spacing))) {
+                Text(stringResource(R.string.filename_label, currentWallpaper.filename))
+                Text(stringResource(R.string.dimensions_label, currentWallpaper.width, currentWallpaper.height))
+                Text(stringResource(R.string.file_size_label, formatBytes(currentWallpaper.fileSizeBytes)))
+                Text(stringResource(R.string.format_label, currentWallpaper.format.uppercase(Locale.US)))
+            }
+            Spacer(Modifier.size(dimensionResource(R.dimen.small_spacing)))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { showInfoDialog = false }) { Text(stringResource(R.string.close)) }
+            }
+        }
+    }
+    }
 }
 
 private fun formatBytes(bytes: Long): String { if (bytes <= 0) return "Unknown"; if (bytes < 1024) return "$bytes B"; val units = arrayOf("KB", "MB", "GB"); var value = bytes.toDouble(); var index = -1; while (value >= 1024 && index < units.lastIndex) { value /= 1024; index++ }; return String.format(Locale.US, "%.1f %s", value, units[index]) }

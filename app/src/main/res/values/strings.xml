@@ -105,4 +105,10 @@
     <string name="home_screen">Home screen</string>
     <string name="lock_screen">Lock screen</string>
     <string name="home_and_lock_screen">Home &amp; lock screen</string>
+    <string name="saved_wallpaper">Saved %1$s</string>
+    <string name="couldnt_download_wallpaper">Could not download wallpaper</string>
+    <string name="filename_label">Filename: %1$s</string>
+    <string name="dimensions_label">Dimensions: %1$d × %2$d</string>
+    <string name="file_size_label">File size: %1$s</string>
+    <string name="format_label">Format: %1$s</string>
 </resources>

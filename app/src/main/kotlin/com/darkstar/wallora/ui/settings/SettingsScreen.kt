@@ -98,7 +98,10 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var dialog by remember { mutableStateOf<SettingsDialog?>(null) }
-    var cacheSize by remember { mutableStateOf(imageCache.formattedSize()) }
+    var cacheSize by remember { mutableStateOf("...") }
+    LaunchedEffect(Unit) {
+        cacheSize = withContext(Dispatchers.IO) { imageCache.formattedSize() }
+    }
     var showClearCacheDialog by remember { mutableStateOf(false) }
     var update by remember { mutableStateOf<AppUpdate?>(null) }
     var checkingUpdate by remember { mutableStateOf(false) }
@@ -300,9 +303,13 @@ fun SettingsScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        imageCache.clear()
-                        cacheSize = imageCache.formattedSize()
                         showClearCacheDialog = false
+                        scope.launch {
+                            cacheSize = withContext(Dispatchers.IO) {
+                                imageCache.clear()
+                                imageCache.formattedSize()
+                            }
+                        }
                     },
                 ) {
                     Text(stringResource(R.string.clear))
