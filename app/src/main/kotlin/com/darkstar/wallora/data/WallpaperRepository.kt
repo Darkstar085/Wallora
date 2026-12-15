@@ -16,11 +16,31 @@ class WallpaperRepository(
     private val client: OkHttpClient = NetworkClient.client,
 ) {
     private var cachedWallpapers: List<Wallpaper>? = null
+    private var sessionShuffledWallpapers: List<Wallpaper>? = null
 
-    suspend fun getWallpapers(): Result<List<Wallpaper>> = withContext(Dispatchers.IO) {
-        cachedWallpapers?.let { return@withContext Result.success(it) }
+    fun peekSessionWallpapers(): List<Wallpaper>? = sessionShuffledWallpapers
+
+    suspend fun getSessionWallpapers(forceRefresh: Boolean = false): Result<List<Wallpaper>> {
+        if (!forceRefresh) {
+            sessionShuffledWallpapers?.let { return Result.success(it) }
+        }
+        return getWallpapers(forceRefresh).map { list ->
+            if (forceRefresh || sessionShuffledWallpapers == null) {
+                list.shuffled().also { sessionShuffledWallpapers = it }
+            } else {
+                sessionShuffledWallpapers!!
+            }
+        }
+    }
+
+    suspend fun getWallpapers(forceRefresh: Boolean = false): Result<List<Wallpaper>> = withContext(Dispatchers.IO) {
+        if (!forceRefresh) {
+            cachedWallpapers?.let { return@withContext Result.success(it) }
+        }
         loadMutex.withLock {
-            cachedWallpapers?.let { return@withLock Result.success(it) }
+            if (!forceRefresh) {
+                cachedWallpapers?.let { return@withLock Result.success(it) }
+            }
             try {
             val request = Request.Builder().url(API_URL).build()
             client.newCall(request).execute().use { response ->
@@ -45,7 +65,7 @@ class WallpaperRepository(
         parse(body)
     }.getOrNull()
 
-    private fun parse(body: String): List<Wallpaper> {
+    internal fun parse(body: String): List<Wallpaper> {
         val items = JSONObject(body).getJSONArray("wallpapers")
         val parsed = buildList(items.length()) {
             for (index in 0 until items.length()) {

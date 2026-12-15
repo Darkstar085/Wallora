@@ -91,7 +91,7 @@ object UpdateManager {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val tag = prefs.getString(KEY_TAG, null) ?: return null
         val version = prefs.getString(KEY_VERSION, null) ?: return null
-        if (!isNewerVersion(currentVersion(context), version)) { clearPendingUpdate(context); return null }
+        if (!isNewerVersion(BuildConfig.VERSION_NAME, version)) { clearPendingUpdate(context); return null }
         val name = prefs.getString(KEY_NAME, null) ?: return null
         val url = prefs.getString(KEY_URL, null) ?: return null
         val file = prefs.getString(KEY_FILE, null) ?: return null
@@ -130,8 +130,7 @@ object UpdateManager {
         androidx.work.WorkManager.getInstance(context).enqueueUniqueWork("update_download_${target.tag}", androidx.work.ExistingWorkPolicy.KEEP, request)
     }
 
-    private fun currentVersion(context: Context) = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
-    private fun isNewerVersion(current: String, latest: String): Boolean {
+    internal fun isNewerVersion(current: String, latest: String): Boolean {
         val a = current.removePrefix("v").split(".").map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
         val b = latest.removePrefix("v").split(".").map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
         for (i in 0 until maxOf(a.size, b.size)) { val x = a.getOrElse(i) { 0 }; val y = b.getOrElse(i) { 0 }; if (x != y) return y > x }

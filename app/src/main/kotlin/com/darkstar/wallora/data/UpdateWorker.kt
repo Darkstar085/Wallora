@@ -5,10 +5,9 @@ import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.MessageDigest
 
 class UpdateCheckWorker(context: android.content.Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -39,9 +38,15 @@ class UpdateDownloadWorker(context: android.content.Context, params: WorkerParam
         val expectedDigest = inputData.getString(KEY_DIGEST)
         return try {
             UpdateNotificationHelper.showDownloadProgress(applicationContext, fileName)
-            val apk = File(File(applicationContext.filesDir, "updates").apply { mkdirs() }, fileName)
-            download(url, apk)
-            if (!expectedDigest.isNullOrBlank() && !verifyDigest(apk, expectedDigest)) { apk.delete(); error("Downloaded update failed integrity verification") }
+            val updatesDir = File(applicationContext.filesDir, "updates").apply { mkdirs() }
+            val apk = File(updatesDir, fileName)
+            val tempApk = File(updatesDir, "$fileName.tmp")
+            download(url, tempApk)
+            if (!expectedDigest.isNullOrBlank() && !verifyDigest(tempApk, expectedDigest)) {
+                tempApk.delete()
+                error("Downloaded update failed integrity verification")
+            }
+            check(tempApk.renameTo(apk)) { "Could not finalize downloaded update" }
             UpdateNotificationHelper.showUpdateReady(applicationContext, tag, apk)
             Result.success()
         } catch (_: Exception) {
@@ -51,17 +56,17 @@ class UpdateDownloadWorker(context: android.content.Context, params: WorkerParam
     }
 
     private fun download(url: String, destination: File) {
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"; connectTimeout = 15_000; readTimeout = 30_000; instanceFollowRedirects = true
-            setRequestProperty("Accept", "application/vnd.android.package-archive")
+        val request = Request.Builder()
+            .url(url)
+            .header("Accept", "application/vnd.android.package-archive")
+            .build()
+        NetworkClient.client.newCall(request).execute().use { response ->
+            check(response.isSuccessful) { "Download failed: ${response.code}" }
+            val body = response.body ?: error("Download returned an empty response")
+            body.byteStream().use { input ->
+                FileOutputStream(destination).use { output -> input.copyTo(output) }
+            }
         }
-        try {
-            if (connection.responseCode !in 200..299) error("Download failed: ${connection.responseCode}")
-            connection.inputStream.use { input -> FileOutputStream(destination).use { output ->
-                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                while (true) { val read = input.read(buffer); if (read < 0) break; output.write(buffer, 0, read) }
-            } }
-        } finally { connection.disconnect() }
     }
 
     private fun verifyDigest(file: File, expected: String): Boolean {

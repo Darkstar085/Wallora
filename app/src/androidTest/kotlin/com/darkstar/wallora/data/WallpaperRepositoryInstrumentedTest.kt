@@ -93,4 +93,27 @@ class WallpaperRepositoryInstrumentedTest {
         assertTrue(result.isSuccess)
         assertEquals(listOf("cached-1"), result.getOrThrow().map { it.id })
     }
+
+    @Test
+    fun sessionWallpapersDoNotReloadOrReshuffleAcrossCalls() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val entries = (1..12).joinToString(",") { i ->
+            """{"id":"w$i","title":"Wall $i","category":"Abstract","width":1080,"height":1920,"format":"jpg","path":"Mobile/Abstract/w$i.jpg","url":"https://example.com/w$i.jpg"}"""
+        }
+        File(context.filesDir, "wallpapers.json").writeText("""{"version":1,"wallpapers":[$entries]}""")
+        var networkCalls = 0
+        val countingOfflineClient = OkHttpClient.Builder()
+            .addInterceptor {
+                networkCalls++
+                throw IOException("offline")
+            }
+            .build()
+        val repo = WallpaperRepository(context, countingOfflineClient)
+
+        val first = repo.getSessionWallpapers().getOrThrow().map { it.id }
+        val second = repo.getSessionWallpapers().getOrThrow().map { it.id }
+        assertEquals(1, networkCalls)
+        assertEquals(first, second)
+        assertEquals(first, repo.peekSessionWallpapers()?.map { it.id })
+    }
 }
