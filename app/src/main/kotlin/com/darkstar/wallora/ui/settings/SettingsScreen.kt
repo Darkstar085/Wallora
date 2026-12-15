@@ -1,58 +1,72 @@
 package com.darkstar.wallora.ui.settings
 
-import android.content.Context
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Cached
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Cached
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Security
-import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.DownloadForOffline
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Upgrade
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
-import androidx.compose.material3.ListItem
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,51 +76,83 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
+import androidx.core.net.toUri
 import com.darkstar.wallora.BuildConfig
-import com.darkstar.wallora.MainActivity
 import com.darkstar.wallora.R
 import com.darkstar.wallora.data.AppUpdate
 import com.darkstar.wallora.data.ImageCacheManager
 import com.darkstar.wallora.data.PreferencesStore
 import com.darkstar.wallora.data.UpdateManager
 import com.darkstar.wallora.model.ThemeMode
+import com.darkstar.wallora.ui.components.WalloraGlassDialog
+import com.darkstar.wallora.ui.components.WalloraGlassSheet
+import com.darkstar.wallora.ui.theme.LocalAccentBrush
+import com.darkstar.wallora.ui.theme.LocalLiquidGlassEnabled
+import com.darkstar.wallora.ui.theme.walloraGlass
+import io.github.itshedimisawi.vitro.Glass
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private enum class SettingsCategory {
+    APPEARANCE,
+    STORAGE,
+    SYSTEM,
+    ABOUT,
+}
 
 @Composable
 fun SettingsScreen(
     contentPadding: PaddingValues,
     preferences: PreferencesStore,
     imageCache: ImageCacheManager,
+    onSupportSheetVisibilityChanged: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var dialog by remember { mutableStateOf<SettingsDialog?>(null) }
-    var cacheSize by remember { mutableStateOf("...") }
-    LaunchedEffect(Unit) {
-        cacheSize = withContext(Dispatchers.IO) { imageCache.formattedSize() }
+    var selectedCategoryName by rememberSaveable { mutableStateOf<String?>(null) }
+    var categoryTransitionDirection by remember { mutableStateOf(1) }
+    fun openCategory(category: SettingsCategory) {
+        categoryTransitionDirection = 1
+        selectedCategoryName = category.name
     }
+    fun closeCategory() {
+        categoryTransitionDirection = -1
+        selectedCategoryName = null
+    }
+    val selectedCategory = selectedCategoryName?.let { name ->
+        SettingsCategory.entries.firstOrNull { it.name == name }
+    }
+    var cacheSize by remember { mutableStateOf("...") }
     var showClearCacheDialog by remember { mutableStateOf(false) }
+    var showSupportSheet by remember { mutableStateOf(false) }
     var update by remember { mutableStateOf<AppUpdate?>(null) }
     var checkingUpdate by remember { mutableStateOf(false) }
     var updateMessage by remember { mutableStateOf<String?>(null) }
     var showNoUpdateDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(selectedCategory) {
+        cacheSize = withContext(Dispatchers.IO) { imageCache.formattedBreakdown() }
+    }
 
     val appIcon = remember {
         context.packageManager
@@ -114,6 +160,8 @@ fun SettingsScreen(
             .toBitmap()
             .asImageBitmap()
     }
+
+    val updateCheckFailedText = stringResource(R.string.update_check_failed)
 
     fun checkForUpdate() {
         if (checkingUpdate) return
@@ -129,8 +177,7 @@ fun SettingsScreen(
                 }
                 .onFailure { error ->
                     update = null
-                    updateMessage = error.message
-                        ?: context.getString(R.string.update_check_failed)
+                    updateMessage = error.message ?: updateCheckFailedText
                     showNoUpdateDialog = true
                 }
             checkingUpdate = false
@@ -152,127 +199,210 @@ fun SettingsScreen(
         }
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            top = contentPadding.calculateTopPadding() +
-                dimensionResource(R.dimen.settings_header_vertical_padding),
-            bottom = contentPadding.calculateBottomPadding() +
-                dimensionResource(R.dimen.screen_vertical_padding),
-        ),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        item { SettingsHeader() }
-        item {
-            AppearanceSection(
-                preferences = preferences,
-                onThemeClick = { dialog = SettingsDialog.THEME },
-            )
-        }
-        item {
-            StorageSection(
-                downloadLocation = preferences.downloadLocationUri
-                    ?: stringResource(R.string.default_download_location),
-                cacheSize = cacheSize,
-                onDownloadLocationClick = { folderPicker.launch(null) },
-                onClearCacheClick = { showClearCacheDialog = true },
-            )
-        }
-        item {
-            SystemSection(
-                onNotificationsClick = {
-                    context.startActivity(
-                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                        },
-                    )
-                },
-                onUnknownAppsClick = {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        context.startActivity(
-                            Intent(
-                                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                Uri.parse("package:${context.packageName}"),
-                            ),
-                        )
-                    }
-                },
-            )
-        }
-        item {
-            AboutSection(
-                onAboutClick = { dialog = SettingsDialog.ABOUT },
-                onOpenSourceClick = {
-                    context.startActivity(
-                        Intent(
-                            Intent.ACTION_VIEW,
-                            Uri.parse("https://github.com/Darkstar085/Wallora"),
-                        ),
-                    )
-                },
-            )
-        }
+    val darkTheme = when (preferences.themeMode) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
     }
 
-    when (dialog) {
-        SettingsDialog.THEME -> ThemeDialog(
-            selected = preferences.themeMode,
-            onSelected = {
-                preferences.updateThemeMode(it)
-                dialog = null
-            },
-            onDismiss = { dialog = null },
-        )
+    val notificationsAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    val unknownAppsAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+        runCatching { context.packageManager.canRequestPackageInstalls() }.getOrDefault(false)
 
-        SettingsDialog.ABOUT -> AboutDialog(
-            appIcon = appIcon,
-            onCheckForUpdate = { checkForUpdate() },
-            onDismiss = { dialog = null },
-        )
+    BackHandler(enabled = selectedCategory != null) {
+        closeCategory()
+    }
 
-        null -> Unit
+    Box(Modifier.fillMaxSize()) {
+    AnimatedContent(
+        targetState = selectedCategory,
+        transitionSpec = {
+            if (categoryTransitionDirection > 0) {
+                (slideInHorizontally(tween(240)) { it / 5 } + fadeIn(tween(180))) togetherWith
+                    (slideOutHorizontally(tween(200)) { -it / 5 } + fadeOut(tween(140)))
+            } else {
+                (slideInHorizontally(tween(240)) { -it / 5 } + fadeIn(tween(180))) togetherWith
+                    (slideOutHorizontally(tween(200)) { it / 5 } + fadeOut(tween(140)))
+            }
+        },
+        label = "wallora_settings_category",
+    ) { category ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = contentPadding.calculateTopPadding() + dimensionResource(R.dimen.settings_header_vertical_padding),
+                    bottom = contentPadding.calculateBottomPadding() + dimensionResource(R.dimen.screen_vertical_padding),
+                ),
+        ) {
+            if (category == null) {
+                Column(
+                    Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.tab_settings),
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        stringResource(R.string.settings_subtitle),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                SettingsGroupedCard {
+                    SettingsHubRow(
+                        icon = Icons.Default.Palette,
+                        title = stringResource(R.string.appearance),
+                        subtitle = stringResource(R.string.hub_appearance_detail),
+                        onClick = { openCategory(SettingsCategory.APPEARANCE) },
+                    )
+                    SettingsHubRow(
+                        icon = Icons.Default.Storage,
+                        title = stringResource(R.string.storage),
+                        subtitle = stringResource(R.string.hub_storage_detail),
+                        onClick = { openCategory(SettingsCategory.STORAGE) },
+                    )
+                    SettingsHubRow(
+                        icon = Icons.Default.VerifiedUser,
+                        title = stringResource(R.string.system),
+                        subtitle = stringResource(R.string.hub_system_detail),
+                        onClick = { openCategory(SettingsCategory.SYSTEM) },
+                    )
+                    SettingsHubRow(
+                        icon = Icons.Default.Info,
+                        title = stringResource(R.string.about),
+                        subtitle = stringResource(R.string.hub_about_detail),
+                        onClick = { openCategory(SettingsCategory.ABOUT) },
+                    )
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp, bottom = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(
+                        onClick = { closeCategory() },
+                        modifier = Modifier
+                            .size(40.dp)
+                            .walloraGlass(CircleShape, Glass.Regular.interactive())
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f), CircleShape),
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        text = categoryTitle(category),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+
+                when (category) {
+                    SettingsCategory.APPEARANCE -> AppearanceDetailSection(
+                        preferences = preferences,
+                        darkTheme = darkTheme,
+                    )
+
+                    SettingsCategory.STORAGE -> SettingsGroupedCard {
+                        SettingsRow(
+                            icon = Icons.Default.Download,
+                            title = stringResource(R.string.download_location),
+                            subtitle = preferences.downloadLocationUri ?: stringResource(R.string.default_download_location),
+                            onClick = { folderPicker.launch(null) },
+                        )
+                        SettingsRow(
+                            icon = Icons.Default.Cached,
+                            title = stringResource(R.string.wallpaper_cache),
+                            subtitle = cacheSize,
+                            onClick = { showClearCacheDialog = true },
+                            trailing = {
+                                TextButton(onClick = { showClearCacheDialog = true }) {
+                                    Text(stringResource(R.string.clear), fontWeight = FontWeight.SemiBold)
+                                }
+                            },
+                        )
+                    }
+
+                    SettingsCategory.SYSTEM -> SettingsGroupedCard {
+                        SettingsPermissionRow(
+                            icon = Icons.Default.Notifications,
+                            title = stringResource(R.string.notifications),
+                            subtitle = stringResource(R.string.notifications_subtitle),
+                            allowed = notificationsAllowed,
+                            onClick = {
+                                context.startActivity(
+                                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                    },
+                                )
+                            },
+                        )
+                        SettingsPermissionRow(
+                            icon = Icons.Default.Security,
+                            title = stringResource(R.string.install_unknown_apps),
+                            subtitle = stringResource(R.string.install_unknown_apps_subtitle),
+                            allowed = unknownAppsAllowed,
+                            onClick = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                    context.startActivity(
+                                        Intent(
+                                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                            Uri.parse("package:${context.packageName}"),
+                                        ),
+                                    )
+                                }
+                            },
+                        )
+                    }
+
+                    SettingsCategory.ABOUT -> AboutSettingsSection(
+                        appIcon = appIcon,
+                        isCheckingUpdates = checkingUpdate,
+                        onCheckForUpdates = ::checkForUpdate,
+                        onShowSupport = {
+                            showSupportSheet = true
+                            onSupportSheetVisibilityChanged(true)
+                        },
+                    )
+                }
+            }
+        }
     }
 
     if (showNoUpdateDialog) {
-        AlertDialog(
-            onDismissRequest = { showNoUpdateDialog = false },
-            icon = {
-                Icon(
-                    Icons.Outlined.CheckCircle,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(48.dp),
-                )
-            },
-            title = {
-                Text(
-                    if (updateMessage == null) {
-                        stringResource(R.string.no_update_available_title)
-                    } else {
-                        stringResource(R.string.update_check_failed)
-                    },
-                    fontWeight = FontWeight.Bold,
-                )
-            },
-            text = {
-                Text(
-                    updateMessage
-                        ?: stringResource(
-                            R.string.no_update_available_message,
-                            BuildConfig.VERSION_NAME,
-                        ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { showNoUpdateDialog = false }) {
-                    Text(stringResource(R.string.ok))
-                }
-            },
-            shape = RoundedCornerShape(28.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-            tonalElevation = 6.dp,
-        )
+        WalloraGlassDialog(onDismiss = { showNoUpdateDialog = false }) {
+            Icon(
+                Icons.Outlined.CheckCircle,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(48.dp).align(Alignment.CenterHorizontally),
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                if (updateMessage == null) stringResource(R.string.no_update_available_title)
+                else stringResource(R.string.update_check_failed),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                updateMessage ?: stringResource(R.string.no_update_available_message, BuildConfig.VERSION_NAME),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { showNoUpdateDialog = false }) { Text(stringResource(R.string.ok)) }
+            }
+        }
     }
 
     update?.let { latest ->
@@ -291,250 +421,226 @@ fun SettingsScreen(
     }
 
     if (showClearCacheDialog) {
-        AlertDialog(
-            onDismissRequest = { showClearCacheDialog = false },
-            title = { Text(stringResource(R.string.clear_cache_title)) },
-            text = { Text(stringResource(R.string.clear_cache_message)) },
-            dismissButton = {
-                TextButton(onClick = { showClearCacheDialog = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-            confirmButton = {
+        WalloraGlassDialog(onDismiss = { showClearCacheDialog = false }) {
+            Text(stringResource(R.string.clear_cache_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.clear_cache_message), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { showClearCacheDialog = false }) { Text(stringResource(R.string.cancel)) }
                 TextButton(
                     onClick = {
                         showClearCacheDialog = false
                         scope.launch {
                             cacheSize = withContext(Dispatchers.IO) {
                                 imageCache.clear()
-                                imageCache.formattedSize()
+                                imageCache.formattedBreakdown()
                             }
                         }
                     },
-                ) {
-                    Text(stringResource(R.string.clear))
-                }
+                ) { Text(stringResource(R.string.clear)) }
+            }
+        }
+    }
+
+    if (showSupportSheet) {
+        fun openSupportUrl(url: String) {
+            showSupportSheet = false
+            onSupportSheetVisibilityChanged(false)
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
+        }
+        WalloraGlassSheet(
+            onDismiss = {
+                showSupportSheet = false
+                onSupportSheetVisibilityChanged(false)
             },
-        )
+        ) {
+            Text(
+                text = stringResource(R.string.support_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+            )
+            SettingsGroupedCard {
+                SettingsRow(
+                    icon = ImageVector.vectorResource(R.drawable.ic_upi),
+                    title = stringResource(R.string.support_upi),
+                    subtitle = stringResource(R.string.support_upi_detail),
+                    onClick = { openSupportUrl("upi://pay?pa=darkstar085@upi&pn=Wallora&cu=INR") },
+                )
+                SettingsRow(
+                    icon = ImageVector.vectorResource(R.drawable.ic_paypal),
+                    title = stringResource(R.string.support_paypal),
+                    subtitle = stringResource(R.string.support_paypal_detail),
+                    onClick = { openSupportUrl("https://paypal.me/Sipun") },
+                )
+                SettingsRow(
+                    icon = ImageVector.vectorResource(R.drawable.ic_kofi),
+                    title = stringResource(R.string.support_kofi),
+                    subtitle = stringResource(R.string.support_kofi_detail),
+                    onClick = { openSupportUrl("https://ko-fi.com/darkstar085") },
+                )
+            }
+        }
+    }
     }
 }
 
-private enum class SettingsDialog {
-    THEME,
-    ABOUT,
-}
-
 @Composable
-private fun SettingsHeader() {
-    Column(
-        Modifier.padding(
-            horizontal = dimensionResource(R.dimen.settings_header_horizontal_padding),
-            vertical = 6.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.settings_header_spacing)),
-    ) {
-        Text(
-            stringResource(R.string.tab_settings),
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Bold,
-        )
-        Text(
-            stringResource(R.string.settings_subtitle),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun AppearanceSection(
+private fun AppearanceDetailSection(
     preferences: PreferencesStore,
-    onThemeClick: () -> Unit,
+    darkTheme: Boolean,
 ) {
-    SettingsSection(
-        title = stringResource(R.string.appearance),
-        subtitle = stringResource(R.string.appearance_subtitle),
-    ) {
-        SettingsPreference(
-            icon = { Icon(Icons.Outlined.DarkMode, contentDescription = null) },
-            title = stringResource(R.string.theme),
-            subtitle = preferences.themeLabel(),
-            onClick = onThemeClick,
+    SettingsGroupedCard {
+        Text(
+            text = stringResource(R.string.appearance),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+        )
+        val pillShape = RoundedCornerShape(50)
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp)
+                .walloraGlass(shape = pillShape, glass = Glass.Clear),
+            shape = pillShape,
+            color = if (LocalLiquidGlassEnabled.current) Color.Transparent else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                listOf(
+                    ThemeMode.DARK to R.string.dark,
+                    ThemeMode.LIGHT to R.string.light,
+                    ThemeMode.SYSTEM to R.string.system,
+                ).forEach { (mode, labelRes) ->
+                    val active = preferences.themeMode == mode
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(50))
+                            .then(if (active) Modifier.background(LocalAccentBrush.current) else Modifier)
+                            .clickable { preferences.updateThemeMode(mode) },
+                        shape = RoundedCornerShape(50),
+                        color = Color.Transparent,
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = stringResource(labelRes),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (active) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        AnimatedVisibility(visible = darkTheme) {
+            SettingsRow(
+                icon = Icons.Default.DarkMode,
+                title = stringResource(R.string.pure_black),
+                subtitle = stringResource(R.string.pure_black_subtitle),
+                trailing = {
+                    AppearanceToggle(checked = preferences.pureBlack, onCheckedChange = preferences::updatePureBlack)
+                },
+            )
+        }
+
+        SettingsRow(
+            icon = Icons.Outlined.AutoAwesome,
+            title = stringResource(R.string.liquid_glass),
+            subtitle = stringResource(R.string.liquid_glass_subtitle),
+            trailing = {
+                AppearanceToggle(checked = preferences.liquidGlass, onCheckedChange = preferences::updateLiquidGlass)
+            },
         )
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            SettingsSwitch(
-                icon = { Icon(Icons.Outlined.Palette, contentDescription = null) },
+            SettingsRow(
+                icon = Icons.Default.Palette,
                 title = stringResource(R.string.dynamic_colors),
                 subtitle = stringResource(R.string.dynamic_colors_subtitle),
-                checked = preferences.dynamicColors,
-                onCheckedChange = preferences::updateDynamicColors,
+                trailing = {
+                    AppearanceToggle(checked = preferences.dynamicColors, onCheckedChange = preferences::updateDynamicColors)
+                },
+            )
+        }
+
+        AnimatedVisibility(visible = !preferences.dynamicColors || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            CustomColorSelector(
+                color = Color(preferences.customColor),
+                style = preferences.accentStyle,
+                gradient = preferences.accentGradient,
+                onColorChange = preferences::updateCustomColor,
+                onStyleChange = preferences::updateAccentStyle,
+                onGradientChange = preferences::updateAccentGradient,
             )
         }
     }
 }
 
 @Composable
-private fun StorageSection(
-    downloadLocation: String,
-    cacheSize: String,
-    onDownloadLocationClick: () -> Unit,
-    onClearCacheClick: () -> Unit,
-) {
-    SettingsSection(
-        title = stringResource(R.string.storage),
-        subtitle = stringResource(R.string.storage_subtitle),
-    ) {
-        SettingsPreference(
-            icon = { Icon(Icons.Outlined.Download, contentDescription = null) },
-            title = stringResource(R.string.download_location),
-            subtitle = downloadLocation,
-            onClick = onDownloadLocationClick,
-        )
-
-        SettingsAction(
-            icon = { Icon(Icons.Outlined.Cached, contentDescription = null) },
-            title = stringResource(R.string.wallpaper_cache),
-            subtitle = cacheSize,
-            actionLabel = stringResource(R.string.clear),
-            onAction = onClearCacheClick,
-        )
-    }
-}
-
-@Composable
-private fun SystemSection(
-    onNotificationsClick: () -> Unit,
-    onUnknownAppsClick: () -> Unit,
-) {
-    SettingsSection(
-        title = stringResource(R.string.system),
-        subtitle = stringResource(R.string.system_subtitle),
-    ) {
-        SettingsPreference(
-            icon = { Icon(Icons.Outlined.Notifications, contentDescription = null) },
-            title = stringResource(R.string.notifications),
-            subtitle = stringResource(R.string.notifications_subtitle),
-            onClick = onNotificationsClick,
-        )
-
-        SettingsPreference(
-            icon = { Icon(Icons.Outlined.Security, contentDescription = null) },
-            title = stringResource(R.string.install_unknown_apps),
-            subtitle = stringResource(R.string.install_unknown_apps_subtitle),
-            onClick = onUnknownAppsClick,
-        )
-    }
-}
-
-@Composable
-private fun AboutSection(
-    onAboutClick: () -> Unit,
-    onOpenSourceClick: () -> Unit,
-) {
-    SettingsSection(
-        title = stringResource(R.string.about),
-        subtitle = stringResource(R.string.about_section_subtitle),
-    ) {
-        SettingsPreference(
-            icon = { Icon(Icons.Outlined.Info, contentDescription = null) },
-            title = stringResource(R.string.about_item),
-            subtitle = stringResource(R.string.about_item_subtitle),
-            onClick = onAboutClick,
-        )
-
-        SettingsPreference(
-            icon = { Icon(Icons.Outlined.Code, contentDescription = null) },
-            title = stringResource(R.string.open_source),
-            subtitle = stringResource(R.string.open_source_subtitle),
-            onClick = onOpenSourceClick,
-        )
-    }
-}
-
-@Composable
-private fun AboutDialog(
-    appIcon: androidx.compose.ui.graphics.ImageBitmap,
-    onCheckForUpdate: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+private fun AppearanceToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val trackShape = RoundedCornerShape(50)
+    val trackColor by animateColorAsState(
+        if (checked) MaterialTheme.colorScheme.primary.copy(alpha = 0.78f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.13f),
+        label = "appearanceToggleTrack",
+    )
+    val thumbPosition by animateDpAsState(
+        if (checked) 25.dp else 3.dp,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 480f),
+        label = "appearanceToggleThumb",
+    )
+    Box(
+        Modifier
+            .size(width = 52.dp, height = 28.dp)
+            .clip(CircleShape)
+            .background(trackColor)
+            .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (checked) 0.45f else 0.55f), CircleShape)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+        contentAlignment = Alignment.CenterStart,
     ) {
         Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp),
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 6.dp,
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 32.dp, vertical = 30.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Image(
-                    bitmap = appIcon,
-                    contentDescription = stringResource(R.string.app_name),
-                    modifier = Modifier
-                        .size(96.dp)
-                        .clip(RoundedCornerShape(22.dp)),
-                )
-                androidx.compose.foundation.layout.Spacer(Modifier.size(28.dp))
-                Text(
-                    stringResource(R.string.about_dialog_description),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
-                androidx.compose.foundation.layout.Spacer(Modifier.size(10.dp))
-                Text(
-                    text = stringResource(
-                        R.string.version_value,
-                        BuildConfig.VERSION_NAME,
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickable(onClick = onCheckForUpdate),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
-                androidx.compose.foundation.layout.Spacer(Modifier.size(28.dp))
-                Text(
-                    stringResource(R.string.made_with),
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
-            }
-        }
+            modifier = Modifier.offset(x = thumbPosition).size(width = 24.dp, height = 22.dp),
+            shape = CircleShape,
+            color = Color.White.copy(alpha = 0.96f),
+            shadowElevation = 2.dp,
+            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)),
+        ) {}
     }
 }
 
+@Composable
+private fun categoryTitle(category: SettingsCategory): String = when (category) {
+    SettingsCategory.APPEARANCE -> stringResource(R.string.appearance)
+    SettingsCategory.STORAGE -> stringResource(R.string.storage)
+    SettingsCategory.SYSTEM -> stringResource(R.string.system)
+    SettingsCategory.ABOUT -> stringResource(R.string.about)
+}
 
 @Composable
 private fun UpdateAvailableDialog(
     update: AppUpdate,
-    appIcon: androidx.compose.ui.graphics.ImageBitmap,
+    appIcon: ImageBitmap,
     onDownload: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val scrollState = rememberScrollState()
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+    WalloraGlassDialog(
+        onDismiss = onDismiss,
+        modifier = Modifier.heightIn(max = 760.dp),
     ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp)
-                .heightIn(max = 760.dp),
-            shape = RoundedCornerShape(30.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 8.dp,
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -563,7 +669,6 @@ private fun UpdateAvailableDialog(
                         )
                     }
                 }
-
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -573,7 +678,6 @@ private fun UpdateAvailableDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyLarge,
                     )
-
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(20.dp),
@@ -585,58 +689,25 @@ private fun UpdateAvailableDialog(
                             horizontalArrangement = Arrangement.SpaceEvenly,
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    stringResource(R.string.your_version),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.labelLarge,
-                                )
-                                Text(
-                                    BuildConfig.VERSION_NAME,
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                )
+                                Text(stringResource(R.string.your_version), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+                                Text(BuildConfig.VERSION_NAME, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             }
-                            Text(
-                                "→",
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
+                            Text("→", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    stringResource(R.string.latest_version),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.labelLarge,
-                                )
-                                Text(
-                                    update.version,
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold,
-                                )
+                                Text(stringResource(R.string.latest_version), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+                                Text(update.version, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
-
                     if (update.notes.isNotEmpty()) {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(20.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            border = BorderStroke(
-                                1.dp,
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                            ),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                         ) {
-                            Column(
-                                modifier = Modifier.padding(18.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Text(
-                                    stringResource(R.string.whats_new),
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    fontWeight = FontWeight.Bold,
-                                )
-
+                            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(stringResource(R.string.whats_new), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -645,326 +716,36 @@ private fun UpdateAvailableDialog(
                                     verticalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
                                     update.notes.forEach { note ->
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                            verticalAlignment = Alignment.Top,
-                                        ) {
-                                            Text(
-                                                "•",
-                                                color = MaterialTheme.colorScheme.primary,
-                                                style = MaterialTheme.typography.bodyLarge,
-                                                fontWeight = FontWeight.Bold,
-                                            )
-                                            Text(
-                                                note,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                style = MaterialTheme.typography.bodyLarge,
-                                                modifier = Modifier.weight(1f),
-                                            )
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            Text("•", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+                                            Text(note, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                                         }
                                     }
                                 }
                             }
                         }
                     }
-
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(18.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
                     ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                Icons.Outlined.Info,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                            Text(
-                                stringResource(R.string.update_preserved_message),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
+                        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Text(stringResource(R.string.update_preserved_message), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(18.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                    ) {
-                        Text(
-                            stringResource(R.string.not_now),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                        )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f), shape = RoundedCornerShape(18.dp)) {
+                        Text(stringResource(R.string.not_now), maxLines = 1)
                     }
-                    Button(
-                        onClick = onDownload,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(18.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                    ) {
-                        Icon(
-                            Icons.Outlined.DownloadForOffline,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                        )
+                    Button(onClick = onDownload, modifier = Modifier.weight(1f), shape = RoundedCornerShape(18.dp)) {
+                        Icon(Icons.Outlined.DownloadForOffline, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.size(6.dp))
-                        Text(
-                            stringResource(R.string.download_now),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                        )
+                        Text(stringResource(R.string.download_now), maxLines = 1)
                     }
                 }
-            }
         }
     }
-}
-private fun installDownloadedUpdate(context: Context) {
-    context.startActivity(
-        Intent(
-            context,
-            MainActivity::class.java,
-        ).apply {
-            action = UpdateManager.ACTION_INSTALL_UPDATE
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        },
-    )
-}
-
-@Composable
-private fun SettingsSection(
-    title: String,
-    subtitle: String,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-        ),
-        border = BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-        ),
-    ) {
-        Column {
-            Column(
-                modifier = Modifier.padding(
-                    start = 28.dp,
-                    end = 24.dp,
-                    top = 16.dp,
-                    bottom = 4.dp,
-                ),
-                verticalArrangement = Arrangement.spacedBy(1.dp),
-            ) {
-                Text(
-                    title,
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    subtitle,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            }
-            content()
-            Spacer(Modifier.height(8.dp))
-        }
-    }
-}
-
-@Composable
-private fun SettingsPreference(
-    icon: (@Composable () -> Unit)?,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 28.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
-    ) {
-        SettingsIcon(icon)
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(0.dp),
-        ) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                subtitle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-    }
-}
-
-@Composable
-private fun SettingsSwitch(
-    icon: (@Composable () -> Unit)?,
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 28.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
-    ) {
-        SettingsIcon(icon)
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(0.dp),
-        ) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                subtitle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
-    }
-}
-
-@Composable
-private fun SettingsAction(
-    icon: (@Composable () -> Unit)?,
-    title: String,
-    subtitle: String,
-    actionLabel: String,
-    onAction: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 28.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
-    ) {
-        SettingsIcon(icon)
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(0.dp),
-        ) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                subtitle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-        TextButton(
-            onClick = onAction,
-            contentPadding = PaddingValues(horizontal = 4.dp),
-        ) {
-            Text(actionLabel, fontWeight = FontWeight.SemiBold)
-        }
-    }
-}
-
-@Composable
-private fun SettingsIcon(icon: (@Composable () -> Unit)?) {
-    Box(
-        modifier = Modifier.size(32.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        icon?.invoke()
-    }
-}
-
-@Composable
-private fun ThemeDialog(
-    selected: ThemeMode,
-    onSelected: (ThemeMode) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.theme)) },
-        text = {
-            Column {
-                ThemeMode.entries.forEach { option ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelected(option) }
-                            .padding(
-                                vertical = dimensionResource(R.dimen.settings_dialog_row_padding),
-                            ),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = selected == option,
-                            onClick = { onSelected(option) },
-                        )
-                        Text(
-                            option.label(),
-                            Modifier.padding(
-                                start = dimensionResource(R.dimen.settings_dialog_label_padding),
-                            ),
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
-            }
-        },
-    )
-}
-
-@Composable
-private fun PreferencesStore.themeLabel(): String = when (themeMode) {
-    ThemeMode.SYSTEM -> stringResource(R.string.system_default)
-    ThemeMode.LIGHT -> stringResource(R.string.light)
-    ThemeMode.DARK -> stringResource(R.string.dark)
-}
-
-@Composable
-private fun ThemeMode.label(): String = when (this) {
-    ThemeMode.SYSTEM -> stringResource(R.string.system_default)
-    ThemeMode.LIGHT -> stringResource(R.string.light)
-    ThemeMode.DARK -> stringResource(R.string.dark)
 }
