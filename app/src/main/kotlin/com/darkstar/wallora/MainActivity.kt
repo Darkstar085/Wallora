@@ -9,9 +9,8 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.runtime.remember
+import androidx.activity.enableEdgeToEdge
 import androidx.core.content.FileProvider
-import com.darkstar.wallora.data.PreferencesStore
 import com.darkstar.wallora.data.UpdateManager
 import com.darkstar.wallora.data.UpdateNotificationHelper
 import com.darkstar.wallora.ui.theme.WalloraTheme
@@ -20,10 +19,11 @@ import java.io.File
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         UpdateNotificationHelper.createChannel(this)
         handleUpdateIntent(intent)
+        val preferences = (application as WalloraApplication).preferences
         setContent {
-            val preferences = remember { PreferencesStore(applicationContext) }
             WalloraTheme(themeMode = preferences.themeMode, dynamicColors = preferences.dynamicColors) { WalloraApp(preferences) }
         }
     }
