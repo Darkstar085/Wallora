@@ -92,8 +92,10 @@ def main():
 
     mode = sys.argv[2] if len(sys.argv) == 3 else "debug"
     token = os.environ.get("TELEGRAM_BOT_TOKEN")
-    chat_id = os.environ.get(
-        "RELEASE_CHAT_ID" if mode == "release" else "TELEGRAM_CHAT_ID"
+    chat_id = (
+        (os.environ.get("RELEASE_CHAT_ID") or os.environ.get("TELEGRAM_CHAT_ID"))
+        if mode == "release"
+        else os.environ.get("TELEGRAM_CHAT_ID")
     )
     if not token or not chat_id:
         raise SystemExit("Telegram credentials are missing.")

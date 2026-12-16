@@ -90,6 +90,6 @@ jobs:
         name: Send release APK to Telegram
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          RELEASE_CHAT_ID: ${{ secrets.RELEASE_CHAT_ID }}
+          RELEASE_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: python .github/scripts/telegram.py "${{ steps.prepare.outputs.apk }}" release
