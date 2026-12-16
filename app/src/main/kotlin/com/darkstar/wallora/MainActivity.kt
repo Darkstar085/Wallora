@@ -11,6 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.content.FileProvider
+import androidx.core.net.toUri
 import com.darkstar.wallora.data.UpdateManager
 import com.darkstar.wallora.data.UpdateNotificationHelper
 import com.darkstar.wallora.ui.theme.WalloraTheme
@@ -46,9 +47,9 @@ class MainActivity : ComponentActivity() {
         val update = UpdateManager.getDownloadedUpdate(this) ?: run { Toast.makeText(this, R.string.update_file_missing, Toast.LENGTH_LONG).show(); return }
         val apk = File(File(filesDir, "updates"), update.fileName)
         if (!apk.isFile) { Toast.makeText(this, R.string.update_file_missing, Toast.LENGTH_LONG).show(); return }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+        if (!packageManager.canRequestPackageInstalls()) {
             Toast.makeText(this, R.string.allow_install_updates, Toast.LENGTH_LONG).show()
-            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${packageName}")))
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${packageName}".toUri()))
             return
         }
         try {

@@ -36,13 +36,7 @@
     <dimen name="bottom_bar_item_spacing">2dp</dimen>
     <dimen name="bottom_bar_icon_size">25dp</dimen>
     <dimen name="bottom_bar_elevation">6dp</dimen>
-    <dimen name="settings_header_horizontal_padding">20dp</dimen>
     <dimen name="settings_header_vertical_padding">10dp</dimen>
-    <dimen name="settings_header_spacing">4dp</dimen>
-    <dimen name="settings_section_top_padding">24dp</dimen>
-    <dimen name="settings_section_bottom_padding">8dp</dimen>
     <dimen name="settings_dialog_row_padding">4dp</dimen>
     <dimen name="settings_dialog_label_padding">8dp</dimen>
-    <dimen name="settings_divider_horizontal_padding">20dp</dimen>
-    <dimen name="settings_list_spacing">2dp</dimen>
 </resources>

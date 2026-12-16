@@ -57,7 +57,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.VerifiedUser
-import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.outlined.Info
@@ -75,6 +75,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -92,6 +93,7 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
@@ -135,7 +137,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var selectedCategoryName by rememberSaveable { mutableStateOf<String?>(null) }
-    var categoryTransitionDirection by remember { mutableStateOf(1) }
+    var categoryTransitionDirection by remember { mutableIntStateOf(1) }
     fun openCategory(category: SettingsCategory) {
         categoryTransitionDirection = 1
         selectedCategoryName = category.name
@@ -212,8 +214,7 @@ fun SettingsScreen(
 
     val notificationsAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-    val unknownAppsAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
-        runCatching { context.packageManager.canRequestPackageInstalls() }.getOrDefault(false)
+    val unknownAppsAllowed = runCatching { context.packageManager.canRequestPackageInstalls() }.getOrDefault(false)
 
     BackHandler(enabled = selectedCategory != null) {
         closeCategory()
@@ -379,14 +380,12 @@ fun SettingsScreen(
                             subtitle = stringResource(R.string.install_unknown_apps_subtitle),
                             allowed = unknownAppsAllowed,
                             onClick = {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                    context.startActivity(
-                                        Intent(
-                                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                            Uri.parse("package:${context.packageName}"),
-                                        ),
-                                    )
-                                }
+                                context.startActivity(
+                                    Intent(
+                                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                        "package:${context.packageName}".toUri(),
+                                    ),
+                                )
                             },
                         )
                     }
@@ -586,7 +585,7 @@ private fun AppearanceDetailSection(
         }
 
         SettingsRow(
-            icon = Icons.Outlined.AutoAwesome,
+            icon = Icons.Outlined.BlurOn,
             title = stringResource(R.string.liquid_glass),
             subtitle = stringResource(R.string.liquid_glass_subtitle),
             trailing = {
@@ -640,7 +639,7 @@ private fun AppearanceToggle(checked: Boolean, onCheckedChange: (Boolean) -> Uni
         contentAlignment = Alignment.CenterStart,
     ) {
         Surface(
-            modifier = Modifier.offset(x = thumbPosition).size(width = 24.dp, height = 22.dp),
+            modifier = Modifier.offset { IntOffset(thumbPosition.roundToPx(), 0) }.size(width = 24.dp, height = 22.dp),
             shape = CircleShape,
             color = Color.White.copy(alpha = 0.96f),
             shadowElevation = 2.dp,

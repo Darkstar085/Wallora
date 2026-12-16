@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
+import androidx.core.net.toUri
 import com.darkstar.wallora.model.Wallpaper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -18,7 +19,7 @@ class WallpaperDownloader(private val context: Context, private val client: OkHt
     suspend fun download(wallpaper: Wallpaper, customTreeUri: String?): Result<Uri> = withContext(Dispatchers.IO) {
         runCatching {
             val resolver = context.contentResolver
-            customTreeUri?.let { downloadToTree(resolver, Uri.parse(it), wallpaper) }
+            customTreeUri?.let { downloadToTree(resolver, it.toUri(), wallpaper) }
                 ?: downloadToPictures(resolver, wallpaper)
                 ?: error("Unable to create a download destination")
         }

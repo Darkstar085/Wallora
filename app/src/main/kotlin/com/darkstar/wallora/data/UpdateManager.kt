@@ -1,6 +1,7 @@
 package com.darkstar.wallora.data
 
 import android.content.Context
+import androidx.core.content.edit
 import com.darkstar.wallora.BuildConfig
 import okhttp3.Request
 import org.json.JSONObject
@@ -110,12 +111,13 @@ object UpdateManager {
         .filter(String::isNotBlank).distinct().toList()
 
     fun savePendingUpdate(context: Context, update: AppUpdate) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString(KEY_TAG, update.tag).putString(KEY_VERSION, update.version)
-            .putString(KEY_NAME, update.name).putString(KEY_NOTES, update.notes.joinToString("\n"))
-            .putString(KEY_URL, update.downloadUrl).putString(KEY_FILE, update.fileName)
-            .putLong(KEY_SIZE, update.size).putString(KEY_DIGEST, update.digest)
-            .putString(KEY_DATE, update.releaseDate).apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+            putString(KEY_TAG, update.tag).putString(KEY_VERSION, update.version)
+            putString(KEY_NAME, update.name).putString(KEY_NOTES, update.notes.joinToString("\n"))
+            putString(KEY_URL, update.downloadUrl).putString(KEY_FILE, update.fileName)
+            putLong(KEY_SIZE, update.size).putString(KEY_DIGEST, update.digest)
+            putString(KEY_DATE, update.releaseDate)
+        }
     }
 
     fun getPendingUpdate(context: Context): AppUpdate? {
@@ -139,12 +141,14 @@ object UpdateManager {
     fun clearPendingUpdate(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs.getString(KEY_FILE, null)?.let { File(File(context.filesDir, "updates"), it).delete() }
-        prefs.edit().remove(KEY_TAG).remove(KEY_VERSION).remove(KEY_NAME).remove(KEY_NOTES)
-            .remove(KEY_URL).remove(KEY_FILE).remove(KEY_SIZE).remove(KEY_DIGEST).remove(KEY_DATE).apply()
+        prefs.edit {
+            remove(KEY_TAG).remove(KEY_VERSION).remove(KEY_NAME).remove(KEY_NOTES)
+            remove(KEY_URL).remove(KEY_FILE).remove(KEY_SIZE).remove(KEY_DIGEST).remove(KEY_DATE)
+        }
     }
 
     fun wasNotified(context: Context, tag: String) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_NOTIFIED, null) == tag
-    fun markNotified(context: Context, tag: String) { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_NOTIFIED, tag).apply() }
+    fun markNotified(context: Context, tag: String) { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(KEY_NOTIFIED, tag) } }
 
     fun enqueuePeriodicCheck(context: Context) {
         val constraints = androidx.work.Constraints.Builder().setRequiredNetworkType(androidx.work.NetworkType.CONNECTED).setRequiresBatteryNotLow(true).build()
