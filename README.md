@@ -1,51 +1,55 @@
+<div align="center">
+
 <p align="center">
   <img src=".github/assets/logo.png" width="180" alt="Wallora logo">
 </p>
 
 <p align="center">
   <strong>Beautiful wallpapers. Simple experience.</strong><br>
-  A modern Android wallpaper app built with Kotlin and Jetpack Compose.
+  An open-source Android wallpaper app built with Kotlin and Jetpack Compose.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Android-API%2026%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android API 26+">
-  <img src="https://img.shields.io/badge/Kotlin-2.4.10-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin">
-  <img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose">
-  <img src="https://img.shields.io/badge/License-MIT-yellow?style=flat-square" alt="MIT License">
+  <img src="https://img.shields.io/badge/Android-API%2026%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android API 26+">
+  <img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Darkstar085/Wallora/main/.github/badges/kotlin.json&style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin version">
+  <img src="https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose">
+  <img src="https://img.shields.io/badge/Material%203-Expressive-6750A4?style=for-the-badge&logo=materialdesign&logoColor=white" alt="Material 3 Expressive">
+  <img src="https://img.shields.io/github/v/release/Darkstar085/Wallora?style=for-the-badge&label=Latest%20Release&color=FF6F00" alt="Latest Release">
+  <img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Darkstar085/Wallora/main/.github/badges/downloads.json&style=for-the-badge&label=APK%20Downloads" alt="APK Downloads">
+  <img src="https://img.shields.io/github/license/Darkstar085/Wallora?style=for-the-badge&color=E91E63" alt="MIT License">
 </p>
+
+</div>
 
 ---
 
-## ✨ Features
+## Features
 
-- 🖼️ Discover curated wallpapers and collections
-- ❤️ Save wallpapers to Favorites
-- 🔍 Search and filter the wallpaper catalog
-- 👀 Preview wallpapers in full screen
-- 📥 Download wallpapers with Android notifications
-- 📲 Apply wallpapers to the Home screen, Lock screen, or both
-- 🔄 Check for app updates from GitHub Releases
-- 🎨 Clean Material 3 interface with dynamic theming
+- Browse curated wallpapers and filter by collection
+- Save wallpapers to Favorites for quick access
+- Full-screen swipeable preview with double-tap zoom
+- Download wallpapers to `Pictures/Wallora` or a custom folder with notifications
+- Apply wallpapers directly to the Home screen, Lock screen, or both
+- In-app update checks and SHA-256 verified downloads from GitHub Releases
+- Material 3 theming with Pure Black AMOLED, dynamic colors, custom accents, Outfit typography, and Vitro liquid glass
 
-## 📸 Screenshots
+## Screenshots
 
 <p align="center">
   <img width="100%" alt="Wallora app screenshots" src=".github/assets/app.png">
 </p>
 
-## 🧰 Tech Stack
+## Tech Stack
 
-- **Kotlin**
-- **Jetpack Compose**
-- **Material 3**
-- **AndroidX**
-- **Coil 3** for image loading
-- **OkHttp** for networking
-- **Moshi** for JSON parsing
-- **WorkManager** for background work
+- **Kotlin** & **Jetpack Compose**
+- **Material 3** with **Outfit** typography
+- **Vitro** for refractive liquid glass surfaces
+- **Coil 3** & **OkHttp** for image loading and networking
+- **Lottie** for animations
+- **WorkManager** for background update checks and downloads
 - **Gradle + GitHub Actions**
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Requirements
 
@@ -63,7 +67,7 @@ cd Wallora
 
 ### Build
 
-The repository includes the Gradle wrapper.
+The repository includes the Gradle wrapper:
 
 ```bash
 ./gradlew assembleDebug
@@ -86,26 +90,26 @@ ANDROID_KEY_ALIAS
 ANDROID_KEY_PASSWORD
 ```
 
-## 📦 Releases
+## Releases
 
-Download the latest APK from the repository's [Releases](https://github.com/Darkstar085/Wallora/releases) page.
+Download the latest signed APK from [Releases](https://github.com/Darkstar085/Wallora/releases).
 
-## 🖼️ Wallpaper Catalog
+## Wallpaper Catalog
 
 Wallora reads `api/wallpapers.json` from [Darkstar085/Wallpapers](https://github.com/Darkstar085/Wallpapers).
 
 Wallpaper images are maintained separately and may have their own licensing and attribution requirements.
 
-## 🤝 Contributing
+## Contributing
 
 Contributions, bug reports, and improvements are welcome. Keep changes focused and follow the existing Kotlin, Jetpack Compose, and Conventional Commit conventions.
 
-## 📄 License
+## License
 
 Wallora is licensed under the [MIT License](LICENSE).
 
 ---
 
 <p align="center">
-  <strong>Wallora</strong> — Wallpapers for a brighter you.
+  <strong>Wallora</strong> · Wallpapers for a brighter you.
 </p>
