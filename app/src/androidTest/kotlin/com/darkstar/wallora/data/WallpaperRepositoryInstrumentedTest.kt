@@ -1,6 +1,7 @@
 package com.darkstar.wallora.data
 
 import android.content.Context
+import android.content.ContextWrapper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.runBlocking
@@ -61,9 +62,19 @@ class WallpaperRepositoryInstrumentedTest {
         }
     }
 
+    private fun isolatedContext(): Pair<Context, File> {
+        val base = ApplicationProvider.getApplicationContext<Context>()
+        val tempDir = File(base.cacheDir, "repo_test_${System.nanoTime()}").apply { mkdirs() }
+        val wrapper = object : ContextWrapper(base) {
+            override fun getFilesDir(): File = tempDir
+        }
+        return wrapper to tempDir
+    }
+
     @Test
     fun fallsBackToDiskCacheWhenNetworkFails() = runBlocking {
-        val context = ApplicationProvider.getApplicationContext<Context>()
+        val (context, tempDir) = isolatedContext()
+        try {
         val cacheFile = File(context.filesDir, "wallpapers.json")
         cacheFile.writeText(
             """
@@ -92,11 +103,13 @@ class WallpaperRepositoryInstrumentedTest {
         val result = offlineRepo.getWallpapers(forceRefresh = true)
         assertTrue(result.isSuccess)
         assertEquals(listOf("cached-1"), result.getOrThrow().map { it.id })
+        } finally { tempDir.deleteRecursively() }
     }
 
     @Test
     fun sessionWallpapersDoNotReloadOrReshuffleAcrossCalls() = runBlocking {
-        val context = ApplicationProvider.getApplicationContext<Context>()
+        val (context, tempDir) = isolatedContext()
+        try {
         val entries = (1..12).joinToString(",") { i ->
             """{"id":"w$i","title":"Wall $i","category":"Abstract","width":1080,"height":1920,"format":"jpg","path":"Mobile/Abstract/w$i.jpg","url":"https://example.com/w$i.jpg"}"""
         }
@@ -115,5 +128,6 @@ class WallpaperRepositoryInstrumentedTest {
         assertEquals(1, networkCalls)
         assertEquals(first, second)
         assertEquals(first, repo.peekSessionWallpapers()?.map { it.id })
+        } finally { tempDir.deleteRecursively() }
     }
 }
