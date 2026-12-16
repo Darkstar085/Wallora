@@ -1,5 +1,13 @@
 package com.darkstar.wallora.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,6 +39,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import coil3.compose.SubcomposeAsyncImage
 import com.darkstar.wallora.R
 import com.darkstar.wallora.data.FavoriteStore
@@ -38,6 +47,8 @@ import com.darkstar.wallora.data.ImageCacheManager
 import com.darkstar.wallora.data.WallpaperRepository
 import com.darkstar.wallora.model.Wallpaper
 import com.darkstar.wallora.ui.theme.LocalLiquidGlassEnabled
+import com.darkstar.wallora.ui.theme.alphaBorderColor
+import com.darkstar.wallora.ui.theme.concentricCornerRadius
 import com.darkstar.wallora.ui.theme.walloraGlass
 import io.github.itshedimisawi.vitro.Glass
 
@@ -47,12 +58,30 @@ val LocalImageCacheManager = staticCompositionLocalOf<ImageCacheManager> { error
 fun WallpaperCard(wallpaper: Wallpaper, favoriteStore: FavoriteStore, onClick: () -> Unit) {
     val favoriteIds by favoriteStore.favoriteIds.collectAsState()
     val favorite = wallpaper.id in favoriteIds
-    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().height(dimensionResource(R.dimen.card_height)), shape = RoundedCornerShape(dimensionResource(R.dimen.card_corner_radius)), color = MaterialTheme.colorScheme.surfaceVariant) {
+    val cardRadius = dimensionResource(R.dimen.card_corner_radius)
+    val favPad = dimensionResource(R.dimen.favorite_button_padding)
+    val favShape = RoundedCornerShape(concentricCornerRadius(cardRadius, favPad))
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().height(dimensionResource(R.dimen.card_height)),
+        shape = RoundedCornerShape(cardRadius),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(0.75.dp, alphaBorderColor()),
+    ) {
         Box {
             WallpaperImage(wallpaper, Modifier.fillMaxSize(), ContentScale.Crop)
             val favBg = if (LocalLiquidGlassEnabled.current) androidx.compose.ui.graphics.Color.Transparent else colorResource(R.color.favorite_scrim)
-            IconButton(onClick = { favoriteStore.toggle(wallpaper.id) }, modifier = Modifier.align(Alignment.TopEnd).padding(dimensionResource(R.dimen.favorite_button_padding)).walloraGlass(CircleShape, Glass.Clear.dimmed().interactive()).background(favBg, CircleShape)) {
-                Icon(if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, contentDescription = stringResource(if (favorite) R.string.remove_from_favorites else R.string.add_to_favorites), tint = colorResource(R.color.preview_text))
+            IconButton(
+                onClick = { favoriteStore.toggle(wallpaper.id) },
+                modifier = Modifier.align(Alignment.TopEnd).padding(favPad).walloraGlass(favShape, Glass.Clear.dimmed().interactive()).background(favBg, favShape),
+            ) {
+                AnimatedContent(
+                    targetState = favorite,
+                    transitionSpec = { (fadeIn(tween(180)) + scaleIn(initialScale = 0.82f, animationSpec = tween(180))) togetherWith (fadeOut(tween(120)) + scaleOut(targetScale = 0.82f, animationSpec = tween(120))) },
+                    label = "cardFavIcon",
+                ) { isFav ->
+                    Icon(if (isFav) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, contentDescription = stringResource(if (isFav) R.string.remove_from_favorites else R.string.add_to_favorites), tint = colorResource(R.color.preview_text))
+                }
             }
         }
     }

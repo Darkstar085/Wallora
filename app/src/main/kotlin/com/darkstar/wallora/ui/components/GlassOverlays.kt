@@ -1,6 +1,7 @@
 package com.darkstar.wallora.ui.components
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -26,6 +27,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.darkstar.wallora.ui.theme.LocalLiquidGlassEnabled
+import com.darkstar.wallora.ui.theme.alphaBorderColor
 import com.darkstar.wallora.ui.theme.walloraGlass
 import io.github.itshedimisawi.vitro.Glass
 
@@ -62,6 +64,7 @@ fun WalloraGlassDialog(
                 .walloraGlass(shape = shape, glass = Glass.Regular),
             shape = shape,
             color = if (liquidGlass) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
+            border = if (liquidGlass) null else BorderStroke(0.85.dp, alphaBorderColor()),
             tonalElevation = if (liquidGlass) 0.dp else 6.dp,
         ) {
             CompositionLocalProvider(LocalLiquidGlassEnabled provides false) {
@@ -106,7 +109,8 @@ fun WalloraGlassSheet(
                 )
                 .walloraGlass(shape = shape, glass = Glass.Regular.dimmed()),
             shape = shape,
-            color = if (liquidGlass) MaterialTheme.colorScheme.surface.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface,
+            color = if (liquidGlass) MaterialTheme.colorScheme.surface.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+            border = if (liquidGlass) null else BorderStroke(0.85.dp, alphaBorderColor()),
             tonalElevation = if (liquidGlass) 0.dp else 6.dp,
         ) {
             Column(

@@ -26,6 +26,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,6 +63,7 @@ import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -107,6 +109,9 @@ import com.darkstar.wallora.ui.components.WalloraGlassDialog
 import com.darkstar.wallora.ui.components.WalloraGlassSheet
 import com.darkstar.wallora.ui.theme.LocalAccentBrush
 import com.darkstar.wallora.ui.theme.LocalLiquidGlassEnabled
+import com.darkstar.wallora.ui.theme.LocalLiquidGlassPreferred
+import com.darkstar.wallora.ui.theme.alphaBorderColor
+import com.darkstar.wallora.ui.theme.bouncePress
 import com.darkstar.wallora.ui.theme.walloraGlass
 import io.github.itshedimisawi.vitro.Glass
 import kotlinx.coroutines.Dispatchers
@@ -289,11 +294,13 @@ fun SettingsScreen(
                         .padding(top = 4.dp, bottom = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    val backInteraction = remember { MutableInteractionSource() }
                     IconButton(
                         onClick = { closeCategory() },
+                        interactionSource = backInteraction,
                         modifier = Modifier
                             .size(40.dp)
-                            .walloraGlass(CircleShape, Glass.Regular.interactive())
+                            .bouncePress(backInteraction)
                             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f), CircleShape),
                     ) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
@@ -325,8 +332,28 @@ fun SettingsScreen(
                             subtitle = cacheSize,
                             onClick = { showClearCacheDialog = true },
                             trailing = {
-                                TextButton(onClick = { showClearCacheDialog = true }) {
-                                    Text(stringResource(R.string.clear), fontWeight = FontWeight.SemiBold)
+                                val clearInteraction = remember { MutableInteractionSource() }
+                                val liquidPreferred = LocalLiquidGlassPreferred.current
+                                val redText = if (darkTheme) Color(0xFFFF5252) else Color(0xFFD32F2F)
+                                Surface(
+                                    onClick = { showClearCacheDialog = true },
+                                    interactionSource = clearInteraction,
+                                    shape = CircleShape,
+                                    color = if (liquidPreferred) {
+                                        if (darkTheme) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                                    },
+                                    border = if (liquidPreferred) BorderStroke(0.85.dp, alphaBorderColor(darkTheme)) else null,
+                                    modifier = Modifier.bouncePress(clearInteraction),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.clear),
+                                        color = redText,
+                                        fontWeight = FontWeight.SemiBold,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                    )
                                 }
                             },
                         )
@@ -504,10 +531,9 @@ private fun AppearanceDetailSection(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-                .walloraGlass(shape = pillShape, glass = Glass.Clear),
+                .padding(horizontal = 16.dp, vertical = 6.dp),
             shape = pillShape,
-            color = if (LocalLiquidGlassEnabled.current) Color.Transparent else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
         ) {
             Row(
                 modifier = Modifier
@@ -521,12 +547,14 @@ private fun AppearanceDetailSection(
                     ThemeMode.SYSTEM to R.string.system,
                 ).forEach { (mode, labelRes) ->
                     val active = preferences.themeMode == mode
+                    val modeInteraction = remember { MutableInteractionSource() }
                     Surface(
+                        onClick = { preferences.updateThemeMode(mode) },
+                        interactionSource = modeInteraction,
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(50))
-                            .then(if (active) Modifier.background(LocalAccentBrush.current) else Modifier)
-                            .clickable { preferences.updateThemeMode(mode) },
+                            .bouncePress(modeInteraction)
+                            .then(if (active) Modifier.background(LocalAccentBrush.current, RoundedCornerShape(50)) else Modifier),
                         shape = RoundedCornerShape(50),
                         color = Color.Transparent,
                     ) {

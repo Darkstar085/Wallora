@@ -3,6 +3,7 @@ package com.darkstar.wallora.ui.settings
 import android.content.Intent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -50,6 +51,8 @@ import com.airbnb.lottie.compose.rememberLottieComposition
 import com.darkstar.wallora.BuildConfig
 import com.darkstar.wallora.R
 import com.darkstar.wallora.ui.theme.LocalAccentBrush
+import com.darkstar.wallora.ui.theme.bouncePress
+import com.darkstar.wallora.ui.theme.walloraGlass
 import com.darkstar.wallora.ui.theme.LocalLiquidGlassEnabled
 import com.darkstar.wallora.ui.theme.walloraGlass
 import io.github.itshedimisawi.vitro.Glass
@@ -126,9 +129,11 @@ internal fun AboutSettingsSection(
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(18.dp))
+            val updateInteraction = remember { MutableInteractionSource() }
             Button(
                 onClick = onCheckForUpdates,
                 enabled = !isCheckingUpdates,
+                interactionSource = updateInteraction,
                 shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color.Transparent,
@@ -136,6 +141,7 @@ internal fun AboutSettingsSection(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .bouncePress(updateInteraction)
                     .clip(RoundedCornerShape(50))
                     .background(LocalAccentBrush.current),
             ) {

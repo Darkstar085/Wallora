@@ -1,5 +1,14 @@
 package com.darkstar.wallora
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +21,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
@@ -47,6 +59,7 @@ import com.darkstar.wallora.ui.preview.WallpaperPreviewScreen
 import com.darkstar.wallora.ui.settings.SettingsScreen
 import com.darkstar.wallora.ui.theme.LocalGlassBackdrop
 import com.darkstar.wallora.ui.theme.LocalLiquidGlassEnabled
+import com.darkstar.wallora.ui.theme.alphaBorderColor
 import com.darkstar.wallora.ui.theme.walloraGlass
 import io.github.itshedimisawi.vitro.Glass
 import io.github.itshedimisawi.vitro.glassBackdrop
@@ -84,17 +97,37 @@ fun WalloraApp(preferences: PreferencesStore) {
                         .padding(horizontal = dimensionResource(R.dimen.bottom_bar_horizontal_padding), vertical = dimensionResource(R.dimen.bottom_bar_vertical_padding))
                         .walloraGlass(shape = barShape, glass = Glass.Regular.interactive()),
                     shape = barShape,
-                    color = if (liquidGlass) Color.Transparent else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.96f),
+                    color = if (liquidGlass) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
+                    border = if (liquidGlass) null else BorderStroke(0.85.dp, alphaBorderColor()),
                     tonalElevation = if (liquidGlass) 0.dp else dimensionResource(R.dimen.bottom_bar_elevation),
                 ) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = dimensionResource(R.dimen.bottom_bar_content_horizontal_padding), vertical = dimensionResource(R.dimen.bottom_bar_content_vertical_padding)), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                         AppTab.entries.forEach { tab ->
                             val selected = selectedTab == tab
-                            Surface(onClick = { selectedTab = tab }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(dimensionResource(R.dimen.bottom_bar_item_corner_radius)), color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else Color.Transparent) {
+                            val tint by animateColorAsState(
+                                targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                animationSpec = tween(180),
+                                label = "tabTint",
+                            )
+                            Surface(onClick = { selectedTab = tab }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(dimensionResource(R.dimen.bottom_bar_item_corner_radius)), color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Color.Transparent) {
                                 Column(Modifier.padding(vertical = dimensionResource(R.dimen.bottom_bar_item_vertical_padding)), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.bottom_bar_item_spacing))) {
-                                    val tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                    Icon(when (tab) { AppTab.HOME -> Icons.Outlined.Home; AppTab.FAVORITES -> Icons.Outlined.FavoriteBorder; AppTab.SETTINGS -> Icons.Outlined.Settings }, contentDescription = tab.label(), tint = tint, modifier = Modifier.size(dimensionResource(R.dimen.bottom_bar_icon_size)))
-                                    Text(tab.label(), color = tint, style = MaterialTheme.typography.labelSmall)
+                                    AnimatedContent(
+                                        targetState = selected,
+                                        transitionSpec = { (fadeIn(tween(160)) + scaleIn(initialScale = 0.88f, animationSpec = tween(160))) togetherWith (fadeOut(tween(120)) + scaleOut(targetScale = 0.88f, animationSpec = tween(120))) },
+                                        label = "tabIcon",
+                                    ) { isSelected ->
+                                        Icon(
+                                            when (tab) {
+                                                AppTab.HOME -> if (isSelected) Icons.Filled.Home else Icons.Outlined.Home
+                                                AppTab.FAVORITES -> if (isSelected) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder
+                                                AppTab.SETTINGS -> if (isSelected) Icons.Filled.Settings else Icons.Outlined.Settings
+                                            },
+                                            contentDescription = tab.label(),
+                                            tint = tint,
+                                            modifier = Modifier.size(dimensionResource(R.dimen.bottom_bar_icon_size)),
+                                        )
+                                    }
+                                    Text(tab.label(), color = tint, style = if (selected) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelSmall)
                                 }
                             }
                         }

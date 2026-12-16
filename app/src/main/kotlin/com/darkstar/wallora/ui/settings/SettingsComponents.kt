@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,6 +52,9 @@ import com.darkstar.wallora.ui.theme.LocalAccentBrush
 import com.darkstar.wallora.ui.theme.LocalLiquidGlassEnabled
 import com.darkstar.wallora.ui.theme.accentGradientColors
 import com.darkstar.wallora.ui.theme.accentGradientTint
+import com.darkstar.wallora.ui.theme.alphaBorderColor
+import com.darkstar.wallora.ui.theme.bouncePress
+import com.darkstar.wallora.ui.theme.concentricCornerRadius
 import com.darkstar.wallora.ui.theme.walloraGlass
 import io.github.itshedimisawi.vitro.Glass
 
@@ -58,7 +62,8 @@ import io.github.itshedimisawi.vitro.Glass
 internal fun SettingsGroupedCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val cardShape = RoundedCornerShape(24.dp)
+    val outerRadius = 20.dp
+    val cardShape = RoundedCornerShape(outerRadius)
     val liquidGlass = LocalLiquidGlassEnabled.current
     Surface(
         modifier = Modifier
@@ -68,14 +73,15 @@ internal fun SettingsGroupedCard(
         color = if (liquidGlass) {
             MaterialTheme.colorScheme.surface.copy(alpha = 0.82f)
         } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
+            MaterialTheme.colorScheme.surfaceContainer
         },
+        border = if (liquidGlass) null else BorderStroke(0.85.dp, alphaBorderColor()),
         tonalElevation = 0.dp,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 6.dp),
+                .padding(vertical = 8.dp),
             content = content,
         )
     }
@@ -92,8 +98,8 @@ internal fun SettingsHubRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 6.dp, vertical = 2.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .padding(horizontal = 8.dp, vertical = 2.dp)
+            .clip(RoundedCornerShape(concentricCornerRadius(20.dp, 8.dp)))
             .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 12.dp),
@@ -261,26 +267,26 @@ internal fun CustomColorSelector(
         ) {
             listOf(AccentStyle.SOLID to R.string.accent_solid, AccentStyle.GRADIENT to R.string.accent_gradient).forEach { (option, labelRes) ->
                 val active = style == option
-                val chipShape = RoundedCornerShape(14.dp)
+                val chipShape = RoundedCornerShape(12.dp)
+                val chipInteraction = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
                         .weight(1f)
+                        .bouncePress(chipInteraction)
                         .clip(chipShape)
                         .then(
                             if (active) Modifier.background(LocalAccentBrush.current, chipShape)
                             else Modifier.background(
-                                if (LocalLiquidGlassEnabled.current) Color.White.copy(alpha = 0.10f)
-                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                                 chipShape,
                             ),
                         )
-                        .walloraGlass(shape = chipShape, glass = if (active) Glass.Regular.interactive() else Glass.Clear.interactive())
                         .border(
                             1.dp,
                             if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
                             chipShape,
                         )
-                        .clickable { onStyleChange(option) },
+                        .clickable(interactionSource = chipInteraction, indication = null) { onStyleChange(option) },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(

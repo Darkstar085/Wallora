@@ -7,6 +7,14 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -30,6 +38,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -165,7 +174,13 @@ fun WallpaperPreviewScreen(wallpaper: Wallpaper, isFavorite: Boolean, preference
                     ContentScale.Crop,
                 )
             }
-            if (showOverlay) {
+            AnimatedVisibility(
+                visible = showOverlay,
+                enter = fadeIn(tween(180)),
+                exit = fadeOut(tween(150)),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+            Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxWidth().align(Alignment.BottomCenter).background(Brush.verticalGradient(listOf(colorResource(R.color.transparent), colorResource(R.color.preview_overlay)))).padding(dimensionResource(R.dimen.preview_content_padding))) {
                 Column {
                     Text(currentWallpaper.title, color = colorResource(R.color.preview_text), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -173,15 +188,38 @@ fun WallpaperPreviewScreen(wallpaper: Wallpaper, isFavorite: Boolean, preference
                     val liquidGlass = LocalLiquidGlassEnabled.current
                     val actionBg = if (liquidGlass) androidx.compose.ui.graphics.Color.Transparent else colorResource(R.color.favorite_button_light_scrim)
                     Row(horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.preview_button_spacing)), verticalAlignment = Alignment.CenterVertically) {
-                        Button(onClick = { showTargetDialog = true }, enabled = !applying && !downloading, modifier = Modifier.weight(1f).walloraGlass(glass = Glass.Regular.interactive())) { if (applying) CircularProgressIndicator(modifier = Modifier.size(dimensionResource(R.dimen.preview_button_icon_size)), strokeWidth = dimensionResource(R.dimen.progress_stroke_width)) else Text(stringResource(R.string.set_wallpaper)) }
+                        Button(
+                            onClick = { showTargetDialog = true },
+                            enabled = !applying && !downloading,
+                            colors = if (liquidGlass) {
+                                ButtonDefaults.buttonColors(
+                                    containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                                    contentColor = colorResource(R.color.preview_text),
+                                    disabledContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                                    disabledContentColor = colorResource(R.color.preview_text).copy(alpha = 0.5f),
+                                )
+                            } else {
+                                ButtonDefaults.buttonColors()
+                            },
+                            modifier = Modifier.weight(1f).walloraGlass(glass = Glass.Regular.interactive()),
+                        ) { if (applying) CircularProgressIndicator(modifier = Modifier.size(dimensionResource(R.dimen.preview_button_icon_size)), strokeWidth = dimensionResource(R.dimen.progress_stroke_width)) else Text(stringResource(R.string.set_wallpaper)) }
                         IconButton(onClick = ::downloadWallpaper, enabled = !downloading, modifier = Modifier.size(dimensionResource(R.dimen.preview_favorite_size)).walloraGlass(CircleShape, Glass.Clear.dimmed().interactive()).background(actionBg, CircleShape)) { if (downloading) CircularProgressIndicator(modifier = Modifier.size(dimensionResource(R.dimen.preview_button_icon_size)), strokeWidth = dimensionResource(R.dimen.progress_stroke_width)) else Icon(Icons.Outlined.Download, contentDescription = stringResource(R.string.download), tint = colorResource(R.color.preview_text)) }
                         IconButton(onClick = { showInfoDialog = true }, modifier = Modifier.size(dimensionResource(R.dimen.preview_favorite_size)).walloraGlass(CircleShape, Glass.Clear.dimmed().interactive()).background(actionBg, CircleShape)) { Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.info), tint = colorResource(R.color.preview_text)) }
-                        IconButton(onClick = { favorite = !favorite; onToggleFavorite(currentWallpaper.id) }, modifier = Modifier.size(dimensionResource(R.dimen.preview_favorite_size)).walloraGlass(CircleShape, Glass.Clear.dimmed().interactive()).background(actionBg, CircleShape)) { Icon(if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, contentDescription = stringResource(R.string.favorite), tint = colorResource(R.color.preview_text)) }
+                        IconButton(onClick = { favorite = !favorite; onToggleFavorite(currentWallpaper.id) }, modifier = Modifier.size(dimensionResource(R.dimen.preview_favorite_size)).walloraGlass(CircleShape, Glass.Clear.dimmed().interactive()).background(actionBg, CircleShape)) {
+                            AnimatedContent(
+                                targetState = favorite,
+                                transitionSpec = { (fadeIn(tween(180)) + scaleIn(initialScale = 0.82f, animationSpec = tween(180))) togetherWith (fadeOut(tween(120)) + scaleOut(targetScale = 0.82f, animationSpec = tween(120))) },
+                                label = "previewFavIcon",
+                            ) { isFav ->
+                                Icon(if (isFav) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, contentDescription = stringResource(R.string.favorite), tint = colorResource(R.color.preview_text))
+                            }
+                        }
                     }
                     resultMessage?.let { Spacer(Modifier.size(dimensionResource(R.dimen.tiny_spacing))); Text(it, color = colorResource(R.color.preview_text), style = MaterialTheme.typography.bodySmall) }
                 }
             }
             IconButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(dimensionResource(R.dimen.preview_back_padding)).walloraGlass(CircleShape, Glass.Clear.dimmed().interactive()).background(if (LocalLiquidGlassEnabled.current) androidx.compose.ui.graphics.Color.Transparent else colorResource(R.color.favorite_scrim), CircleShape)) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.back), tint = colorResource(R.color.preview_text)) }
+            }
             }
         }
     }

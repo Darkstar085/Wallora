@@ -1,5 +1,13 @@
 package com.darkstar.wallora.ui.home
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,6 +51,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
@@ -59,6 +73,8 @@ import com.darkstar.wallora.model.Wallpaper
 import com.darkstar.wallora.ui.components.WallpaperCard
 import com.darkstar.wallora.ui.components.WallpaperImage
 import com.darkstar.wallora.ui.theme.LocalLiquidGlassEnabled
+import com.darkstar.wallora.ui.theme.alphaBorderColor
+import com.darkstar.wallora.ui.theme.concentricCornerRadius
 import com.darkstar.wallora.ui.theme.walloraGlass
 import io.github.itshedimisawi.vitro.Glass
 import kotlinx.coroutines.delay
@@ -122,7 +138,22 @@ fun HomeScreen(repository: WallpaperRepository, favoriteStore: FavoriteStore, co
                 }
                 Spacer(Modifier.height(dimensionResource(R.dimen.tiny_spacing)))
                 LazyRow(
-                    contentPadding = PaddingValues(start = 2.dp, end = 18.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            drawRect(
+                                brush = Brush.horizontalGradient(
+                                    0.0f to Color.Transparent,
+                                    0.02f to Color.Black,
+                                    0.92f to Color.Black,
+                                    1.0f to Color.Transparent,
+                                ),
+                                blendMode = BlendMode.DstIn,
+                            )
+                        },
+                    contentPadding = PaddingValues(start = 4.dp, end = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.tiny_spacing)),
                 ) {
                     lazyItems(categories) { category ->
@@ -134,17 +165,25 @@ fun HomeScreen(repository: WallpaperRepository, favoriteStore: FavoriteStore, co
                             modifier = Modifier.walloraGlass(
                                 shape = chipShape,
                                 glass = if (isSelected) Glass.Regular.interactive() else Glass.Clear.interactive(),
-                                drawBorder = false,
+                                drawBorder = liquidGlass,
                             ),
                             shape = chipShape,
                             color = when {
+                                liquidGlass -> Color.Transparent
                                 isSelected -> MaterialTheme.colorScheme.primary
-                                liquidGlass -> androidx.compose.ui.graphics.Color.White.copy(alpha = 0.12f)
                                 else -> MaterialTheme.colorScheme.surfaceVariant
                             },
-                            contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                            contentColor = when {
+                                liquidGlass -> MaterialTheme.colorScheme.onSurface
+                                isSelected -> MaterialTheme.colorScheme.onPrimary
+                                else -> MaterialTheme.colorScheme.onSurface
+                            },
                         ) {
-                            Text(category, Modifier.padding(horizontal = dimensionResource(R.dimen.chip_horizontal_padding), vertical = dimensionResource(R.dimen.chip_vertical_padding)))
+                            Text(
+                                category,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                modifier = Modifier.padding(horizontal = dimensionResource(R.dimen.chip_horizontal_padding), vertical = dimensionResource(R.dimen.chip_vertical_padding)),
+                            )
                         }
                     }
                 }
@@ -171,12 +210,28 @@ private fun FeaturedCarousel(wallpapers: List<Wallpaper>, favoriteStore: Favorit
     }
     HorizontalPager(state = pagerState, modifier = Modifier.fillMaxWidth().height(dimensionResource(R.dimen.featured_height)), pageSpacing = dimensionResource(R.dimen.pager_page_spacing)) { page ->
         val wallpaper = wallpapers[page]
-        Surface(onClick = { onWallpaperClick(wallpaper) }, modifier = Modifier.fillMaxSize(), shape = RoundedCornerShape(dimensionResource(R.dimen.featured_corner_radius)), color = MaterialTheme.colorScheme.surfaceVariant) {
+        val featuredRadius = dimensionResource(R.dimen.featured_corner_radius)
+        val favPad = dimensionResource(R.dimen.favorite_button_padding)
+        val favShape = RoundedCornerShape(concentricCornerRadius(featuredRadius, favPad))
+        val isFav = wallpaper.id in favoriteIds
+        Surface(
+            onClick = { onWallpaperClick(wallpaper) },
+            modifier = Modifier.fillMaxSize(),
+            shape = RoundedCornerShape(featuredRadius),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(0.75.dp, alphaBorderColor()),
+        ) {
             Box {
                 WallpaperImage(wallpaper, Modifier.fillMaxSize(), ContentScale.Crop)
                 val favBg = if (LocalLiquidGlassEnabled.current) androidx.compose.ui.graphics.Color.Transparent else colorResource(R.color.favorite_scrim)
-                IconButton(onClick = { favoriteStore.toggle(wallpaper.id) }, modifier = Modifier.align(Alignment.TopEnd).padding(dimensionResource(R.dimen.favorite_button_padding)).walloraGlass(CircleShape, Glass.Clear.dimmed().interactive()).background(favBg, CircleShape)) {
-                    Icon(if (wallpaper.id in favoriteIds) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, contentDescription = stringResource(if (wallpaper.id in favoriteIds) R.string.remove_from_favorites else R.string.add_to_favorites), tint = colorResource(R.color.preview_text))
+                IconButton(onClick = { favoriteStore.toggle(wallpaper.id) }, modifier = Modifier.align(Alignment.TopEnd).padding(favPad).walloraGlass(favShape, Glass.Clear.dimmed().interactive()).background(favBg, favShape)) {
+                    AnimatedContent(
+                        targetState = isFav,
+                        transitionSpec = { (fadeIn(tween(180)) + scaleIn(initialScale = 0.82f, animationSpec = tween(180))) togetherWith (fadeOut(tween(120)) + scaleOut(targetScale = 0.82f, animationSpec = tween(120))) },
+                        label = "featuredFavIcon",
+                    ) { fav ->
+                        Icon(if (fav) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, contentDescription = stringResource(if (fav) R.string.remove_from_favorites else R.string.add_to_favorites), tint = colorResource(R.color.preview_text))
+                    }
                 }
             }
         }
