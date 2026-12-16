@@ -1,12 +1,30 @@
-*.iml
+# Gradle & build outputs
 .gradle/
-/local.properties
-/.idea/
-.DS_Store
-/build/
-/captures/
-/.externalNativeBuild/
-/.cxx/
+build/
 **/build/
-/keystore.properties
+.kotlin/
+captures/
+
+# Local config & signing
+local.properties
+keystore.properties
 *.jks
+*.keystore
+
+# Android Studio / IntelliJ IDEA
+*.iml
+.idea/
+*.ipr
+*.iws
+
+# Native / NDK
+.externalNativeBuild/
+.cxx/
+
+# OS & editor temp files
+.DS_Store
+Thumbs.db
+*.swp
+*.bak
+*.tmp
+*.log
