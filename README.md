@@ -30,24 +30,58 @@
 - Full-screen swipeable preview with double-tap zoom
 - Download wallpapers to `Pictures/Wallora` or a custom folder with notifications
 - Apply wallpapers directly to the Home screen, Lock screen, or both
-- In-app update checks and SHA-256 verified downloads from GitHub Releases
+- In-app update checks via `app-release.json` and SHA-256 verified downloads from GitHub Releases
 - Material 3 theming with Pure Black AMOLED, dynamic colors, custom accents, Outfit typography, and Vitro liquid glass
 
 ## Screenshots
 
 <p align="center">
-  <img width="100%" alt="Wallora app screenshots" src=".github/assets/app.png">
+  <img src=".github/assets/home.png" width="31%" alt="Wallora Home screen">
+  <img src=".github/assets/preview.png" width="31%" alt="Wallora full-screen preview">
+  <img src=".github/assets/fav.png" width="31%" alt="Wallora Favorites screen">
+</p>
+
+<p align="center">
+  <img src=".github/assets/settings.png" width="31%" alt="Wallora Settings hub">
+  <img src=".github/assets/appearnce.png" width="31%" alt="Wallora Appearance settings">
+  <img src=".github/assets/about.png" width="31%" alt="Wallora About screen">
 </p>
 
 ## Tech Stack
 
-- **Kotlin** & **Jetpack Compose**
-- **Material 3** with **Outfit** typography
-- **Vitro** for refractive liquid glass surfaces
-- **Coil 3** & **OkHttp** for image loading and networking
-- **Lottie** for animations
-- **WorkManager** for background update checks and downloads
-- **Gradle + GitHub Actions**
+| Layer | Choice |
+|---|---|
+| Language | Kotlin `2.5.0` |
+| UI | Jetpack Compose (`BOM 2026.12.00`), Material 3, `Outfit` typography |
+| Glass | Vitro (`0.1.0`) refractive liquid glass |
+| Images & Network | Coil `3.7.0` (`coil-compose`, `coil-network-okhttp`), OkHttp |
+| Animations | Lottie Compose (`6.7.1`) |
+| Background Work | AndroidX WorkManager (`2.12.0`) |
+| Build & CI | Gradle `9.9.4`, AGP `9.5.3`, GitHub Actions |
+
+## Project Structure
+
+```text
+Wallora/
+├── .github/
+│   ├── assets/             # App logo and README screenshots
+│   ├── badges/             # Dynamic Kotlin and APK download badge JSONs
+│   ├── scripts/            # Release, Telegram, badge, and cleanup scripts
+│   └── workflows/          # Debug, release, badge, and cleanup workflows
+└── app/src/main/kotlin/com/darkstar/wallora/
+    ├── MainActivity.kt
+    ├── WalloraApp.kt
+    ├── WalloraApplication.kt
+    ├── data/               # Catalog, cache, favorites, preferences, downloader, applier, updater
+    ├── model/              # Wallpaper and settings models
+    └── ui/
+        ├── components/     # Shared cards and glass dialogs/sheets
+        ├── favorites/      # Saved wallpapers screen
+        ├── home/           # Featured carousel, collection chips, and grid
+        ├── preview/        # Full-screen pager, zoom, apply, and download actions
+        ├── settings/       # Hub, appearance, storage, system, and about screens
+        └── theme/          # Colors, Outfit typography, shapes, and glass helpers
+```
 
 ## Quick Start
 
@@ -55,7 +89,7 @@
 
 - Android Studio
 - JDK 17
-- Android SDK 37
+- Android SDK 37.1
 - Android 8.0 (API 26) or newer
 
 ### Clone
