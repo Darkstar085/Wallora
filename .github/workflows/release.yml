@@ -32,6 +32,10 @@ jobs:
           cache: gradle
 
       - if: steps.validate.outputs.release == 'true'
+        name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - if: steps.validate.outputs.release == 'true'
         name: Decode signing key
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -39,6 +43,12 @@ jobs:
           set -euo pipefail
           [ -n "$ANDROID_KEYSTORE_BASE64" ] || { echo "Missing ANDROID_KEYSTORE_BASE64 secret"; exit 1; }
           printf "%s" "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/wallora-release.jks"
+
+      - if: steps.validate.outputs.release == 'true'
+        name: Run unit tests
+        run: |
+          chmod +x ./gradlew
+          ./gradlew testDebugUnitTest
 
       - if: steps.validate.outputs.release == 'true'
         name: Build signed APK

@@ -1,6 +1,8 @@
 name: Wallora Cleanup
 
 on:
+  schedule:
+    - cron: '30 4 1 * *'
   workflow_dispatch:
 
 permissions:
@@ -9,12 +11,13 @@ permissions:
 jobs:
   cleanup:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Cleanup runs, artifacts and caches
+      - name: Cleanup old workflow runs, artifacts and caches
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-        run: python .github/scripts/cleanup.py
+        run: bash .github/scripts/cleanup.sh
