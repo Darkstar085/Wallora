@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
+import hashlib
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -97,25 +100,56 @@ def prepare():
             fh.write(f"apk={target.name}\n")
     print(target.name)
 
+def manifest():
+    name, _ = version()
+    tag = f"v{name}"
+    apk = ROOT / f"Wallora_v{name}.apk"
+    if not apk.is_file():
+        raise SystemExit(f"Release APK is missing: {apk}")
+    repo = os.environ.get("GITHUB_REPOSITORY", "Darkstar085/Wallora")
+    digest = hashlib.sha256(apk.read_bytes()).hexdigest()
+    notes_file = ROOT / "RELEASE_NOTES.md"
+    description = notes_file.read_text(encoding="utf-8") if notes_file.is_file() else ""
+    payload = {
+        "version": name,
+        "tag": tag,
+        "name": f"Wallora {name}",
+        "description": description,
+        "download_url": f"https://github.com/{repo}/releases/download/{tag}/{apk.name}",
+        "size": apk.stat().st_size,
+        "sha256": digest,
+        "published_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+    manifest_file = ROOT / "app-release.json"
+    manifest_file.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    print(f"Generated {manifest_file.name}")
+
 def publish():
     name, _ = version()
     tag = f"v{name}"
     apk = ROOT / f"Wallora_v{name}.apk"
+    manifest_file = ROOT / "app-release.json"
     notes_file = ROOT / "RELEASE_NOTES.md"
+    if not manifest_file.is_file():
+        raise SystemExit(f"Update manifest is missing: {manifest_file}")
     existing = subprocess.run(["gh", "release", "view", tag], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if existing.returncode == 0:
         print(f"GitHub release {tag} already exists; skipping release.")
         return
-    run("gh", "release", "create", tag, str(apk), "--repo", "Darkstar085/Wallora", "--title", f"Wallora {tag}", "--notes-file", str(notes_file))
+    run(
+        "gh", "release", "create", tag, str(apk), str(manifest_file),
+        "--repo", "Darkstar085/Wallora", "--title", f"Wallora {tag}",
+        "--notes-file", str(notes_file), "--latest",
+    )
 
 def main():
     if len(sys.argv) != 2:
-        raise SystemExit("Usage: release.py validate|notes|prepare|publish")
+        raise SystemExit("Usage: release.py validate|notes|prepare|manifest|publish")
     command = sys.argv[1]
     if command == "validate":
         validate()
         return
-    {"notes": notes, "prepare": prepare, "publish": publish}[command]()
+    {"notes": notes, "prepare": prepare, "manifest": manifest, "publish": publish}[command]()
 
 if __name__ == "__main__":
     main()

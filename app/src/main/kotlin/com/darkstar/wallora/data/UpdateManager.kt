@@ -21,6 +21,7 @@ data class AppUpdate(
 object UpdateManager {
     const val ACTION_DOWNLOAD_UPDATE = "com.darkstar.wallora.DOWNLOAD_UPDATE"
     const val ACTION_INSTALL_UPDATE = "com.darkstar.wallora.INSTALL_UPDATE"
+    private const val MANIFEST_URL = "https://github.com/Darkstar085/Wallora/releases/latest/download/app-release.json"
     private const val RELEASE_API = "https://api.github.com/repos/Darkstar085/Wallora/releases/latest"
     private const val PREFS = "app_updates"
     private const val KEY_TAG = "pending_tag"
@@ -38,6 +39,7 @@ object UpdateManager {
     suspend fun checkForUpdate(): Result<AppUpdate?> = runCatching { withContext(Dispatchers.IO) { findLatestUpdate() } }
 
     suspend fun findLatestUpdate(): AppUpdate? {
+        findManifestUpdate()?.let { return it }
         val request = Request.Builder().url(RELEASE_API)
             .header("Accept", "application/vnd.github+json")
             .header("X-GitHub-Api-Version", "2022-11-28")
@@ -67,9 +69,7 @@ object UpdateManager {
                 tag = release.optString("tag_name").ifBlank { "v$version" },
                 version = version,
                 name = release.optString("name").ifBlank { "Wallora $version" },
-                notes = release.optString("body").lineSequence().map(String::trim)
-                    .filter { it.startsWith("- ") }.map { it.removePrefix("- ").trim() }
-                    .filter(String::isNotBlank).distinct().toList(),
+                notes = parseNotes(release.optString("body")),
                 downloadUrl = checkNotNull(url) { "GitHub release does not contain an APK asset" },
                 fileName = checkNotNull(name) { "GitHub release APK name is missing" },
                 size = size, digest = digest,
@@ -77,6 +77,37 @@ object UpdateManager {
             )
         }
     }
+
+    private fun findManifestUpdate(): AppUpdate? {
+        val request = Request.Builder().url(MANIFEST_URL)
+            .header("Accept", "application/json")
+            .header("User-Agent", "Wallora/${BuildConfig.VERSION_NAME}").build()
+        return runCatching {
+            NetworkClient.client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return null
+                val json = JSONObject(response.body?.string().orEmpty())
+                val version = json.optString("version").removePrefix("v").trim()
+                if (version.isBlank() || !isNewerVersion(BuildConfig.VERSION_NAME, version)) return null
+                val url = json.optString("download_url").takeIf { it.isNotBlank() } ?: return null
+                val sha = json.optString("sha256").removePrefix("sha256:").takeIf { it.isNotBlank() }
+                AppUpdate(
+                    tag = json.optString("tag").ifBlank { "v$version" },
+                    version = version,
+                    name = json.optString("name").ifBlank { "Wallora $version" },
+                    notes = parseNotes(json.optString("description")),
+                    downloadUrl = url,
+                    fileName = url.substringAfterLast('/'),
+                    size = json.optLong("size", 0L),
+                    digest = sha?.let { "sha256:$it" },
+                    releaseDate = json.optString("published_at").takeIf { it.isNotBlank() }?.let(::formatDate),
+                )
+            }
+        }.getOrNull()
+    }
+
+    private fun parseNotes(body: String): List<String> = body.lineSequence().map(String::trim)
+        .filter { it.startsWith("- ") }.map { it.removePrefix("- ").trim() }
+        .filter(String::isNotBlank).distinct().toList()
 
     fun savePendingUpdate(context: Context, update: AppUpdate) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
