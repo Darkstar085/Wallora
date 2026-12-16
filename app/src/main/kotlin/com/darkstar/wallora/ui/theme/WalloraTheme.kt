@@ -2,11 +2,18 @@ package com.darkstar.wallora.ui.theme
 
 import android.app.Activity
 import android.os.Build
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -14,6 +21,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -27,7 +35,14 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.darkstar.wallora.R
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -46,7 +61,49 @@ val LocalAccentBrush = staticCompositionLocalOf {
 }
 
 val LocalLiquidGlassEnabled = staticCompositionLocalOf { true }
+val LocalLiquidGlassPreferred = staticCompositionLocalOf { true }
 val LocalGlassBackdrop = staticCompositionLocalOf<GlassBackdrop?> { null }
+
+fun concentricCornerRadius(outer: Dp, padding: Dp, border: Dp = 0.dp): Dp =
+    (outer - padding - border).coerceAtLeast(outer / 2f)
+
+@Composable
+fun alphaBorderColor(isDark: Boolean = LocalGlassDarkTheme.current ?: isSystemInDarkTheme()): Color =
+    if (isDark) Color.White.copy(alpha = 0.10f)
+    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.32f)
+
+private val WalloraShapes = Shapes(
+    extraSmall = RoundedCornerShape(4.dp),
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(28.dp),
+)
+
+private val OutfitFontFamily = FontFamily(
+    Font(R.font.outfit_regular, FontWeight.Normal),
+    Font(R.font.outfit_medium, FontWeight.Medium),
+    Font(R.font.outfit_semibold, FontWeight.SemiBold),
+    Font(R.font.outfit_bold, FontWeight.Bold),
+)
+
+private val WalloraTypography = Typography(
+    displayLarge = TextStyle(fontFamily = OutfitFontFamily, fontSize = 57.sp, lineHeight = 64.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.2).sp),
+    displayMedium = TextStyle(fontFamily = OutfitFontFamily, fontSize = 45.sp, lineHeight = 52.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.sp),
+    displaySmall = TextStyle(fontFamily = OutfitFontFamily, fontSize = 36.sp, lineHeight = 44.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.sp),
+    headlineLarge = TextStyle(fontFamily = OutfitFontFamily, fontSize = 32.sp, lineHeight = 40.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
+    headlineMedium = TextStyle(fontFamily = OutfitFontFamily, fontSize = 28.sp, lineHeight = 36.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
+    headlineSmall = TextStyle(fontFamily = OutfitFontFamily, fontSize = 24.sp, lineHeight = 32.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
+    titleLarge = TextStyle(fontFamily = OutfitFontFamily, fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
+    titleMedium = TextStyle(fontFamily = OutfitFontFamily, fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.15.sp),
+    titleSmall = TextStyle(fontFamily = OutfitFontFamily, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.1.sp),
+    bodyLarge = TextStyle(fontFamily = OutfitFontFamily, fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.5.sp),
+    bodyMedium = TextStyle(fontFamily = OutfitFontFamily, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.2.sp),
+    bodySmall = TextStyle(fontFamily = OutfitFontFamily, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.4.sp),
+    labelLarge = TextStyle(fontFamily = OutfitFontFamily, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.1.sp),
+    labelMedium = TextStyle(fontFamily = OutfitFontFamily, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.5.sp),
+    labelSmall = TextStyle(fontFamily = OutfitFontFamily, fontSize = 11.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.5.sp),
+)
 
 @Composable
 fun glassCardTint(): Color {
@@ -75,6 +132,20 @@ fun Modifier.accentGradientTint(): Modifier {
                 drawRect(brush = brush, blendMode = BlendMode.SrcAtop)
             }
         }
+}
+
+@Composable
+fun Modifier.bouncePress(interactionSource: MutableInteractionSource): Modifier {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.93f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "bouncePress",
+    )
+    return this.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
 }
 
 @Composable
@@ -152,8 +223,10 @@ fun WalloraTheme(
         darkTheme -> darkColorScheme(
             background = if (preferences.pureBlack) Color.Black else Color(0xFF141313),
             surface = if (preferences.pureBlack) Color.Black else Color(0xFF1C1B1B),
-            surfaceContainerLow = if (preferences.pureBlack) Color(0xFF121212) else Color(0xFF1C1B1F),
-            surfaceContainerHigh = if (preferences.pureBlack) Color(0xFF121212) else Color(0xFF242327),
+            surfaceContainerLow = if (preferences.pureBlack) Color(0xFF0E0E0E) else Color(0xFF1C1B1F),
+            surfaceContainer = if (preferences.pureBlack) Color(0xFF141414) else Color(0xFF201F23),
+            surfaceContainerHigh = if (preferences.pureBlack) Color(0xFF1C1C1C) else Color(0xFF26252A),
+            surfaceContainerHighest = if (preferences.pureBlack) Color(0xFF242424) else Color(0xFF2E2D32),
         )
         else -> lightColorScheme(
             background = Color(0xFFF6F7FA),
@@ -168,7 +241,10 @@ fun WalloraTheme(
             baseScheme.copy(
                 background = Color.Black,
                 surface = Color.Black,
-                surfaceContainerLow = Color(0xFF121212),
+                surfaceContainerLow = Color(0xFF0E0E0E),
+                surfaceContainer = Color(0xFF141414),
+                surfaceContainerHigh = Color(0xFF1C1C1C),
+                surfaceContainerHighest = Color(0xFF242424),
             )
         } else {
             baseScheme
@@ -197,10 +273,13 @@ fun WalloraTheme(
     CompositionLocalProvider(
         LocalAccentBrush provides accentBrush,
         LocalLiquidGlassEnabled provides preferences.liquidGlass,
+        LocalLiquidGlassPreferred provides preferences.liquidGlass,
         LocalGlassDarkTheme provides darkTheme,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
+            shapes = WalloraShapes,
+            typography = WalloraTypography,
             content = content,
         )
     }
