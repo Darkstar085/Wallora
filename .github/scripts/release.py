@@ -85,13 +85,36 @@ def notes():
     (ROOT / "RELEASE_NOTES.md").write_text("".join(f"- {point}\n" for point in points), encoding="utf-8")
     print(f"Generated {len(points)} release notes.")
 
+def find_apksigner():
+    found = shutil.which("apksigner")
+    if found:
+        return found
+    sdk_roots = [
+        os.environ.get("ANDROID_HOME"),
+        os.environ.get("ANDROID_SDK_ROOT"),
+        "/usr/local/lib/android/sdk",
+    ]
+    names = ("apksigner.bat", "apksigner") if os.name == "nt" else ("apksigner",)
+    for root in sdk_roots:
+        if not root:
+            continue
+        build_tools = Path(root) / "build-tools"
+        if not build_tools.is_dir():
+            continue
+        for version_dir in sorted(build_tools.iterdir(), reverse=True):
+            for name in names:
+                candidate = version_dir / name
+                if candidate.is_file():
+                    return str(candidate)
+    raise SystemExit("apksigner not found in PATH or Android SDK build-tools.")
+
 def prepare():
     name, _ = version()
     apks = list((ROOT / "app/build/outputs/apk/release").glob("*.apk"))
     if len(apks) != 1:
         raise SystemExit(f"Expected exactly one release APK, found {len(apks)}.")
     apk = apks[0]
-    subprocess.run(["apksigner", "verify", "--verbose", str(apk)], check=True)
+    subprocess.run([find_apksigner(), "verify", "--verbose", str(apk)], check=True)
     target = ROOT / f"Wallora_v{name}.apk"
     shutil.copy2(apk, target)
     output_path = os.environ.get("GITHUB_OUTPUT")
