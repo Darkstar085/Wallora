@@ -71,7 +71,10 @@ internal fun AboutSettingsSection(
     val cardShape = RoundedCornerShape(24.dp)
 
     fun openUrl(url: String) {
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+        } catch (_: Exception) {
+        }
     }
 
     Surface(

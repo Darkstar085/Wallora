@@ -26,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -245,6 +246,7 @@ internal fun CustomColorSelector(
     val presetGradients = AccentGradient.entries.filter { it != AccentGradient.CUSTOM }
     val hsv = remember(color) { FloatArray(3).also { android.graphics.Color.colorToHSV(color.toArgb(), it) } }
     var hue by remember(color) { mutableFloatStateOf(hsv[0]) }
+    val sliderState = remember(color) { SliderState(value = hsv[0], trackRange = 0f..360f) }
     val hueColors = remember { (0..360 step 30).map { Color.hsv(it.toFloat(), 0.78f, 0.92f) } }
 
     Column(
@@ -390,12 +392,12 @@ internal fun CustomColorSelector(
                         .background(Brush.horizontalGradient(hueColors)),
                 )
                 Slider(
-                    value = hue,
+                    state = sliderState,
                     onValueChange = { nextHue ->
+                        sliderState.value = nextHue
                         hue = nextHue
                         onColorChange(Color.hsv(nextHue, 0.78f, 0.92f).toArgb())
                     },
-                    valueRange = 0f..360f,
                     colors = SliderDefaults.colors(
                         thumbColor = Color.hsv(hue, 0.78f, 0.92f),
                         activeTrackColor = Color.Transparent,
