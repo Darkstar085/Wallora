@@ -3,93 +3,76 @@ name: Wallora Release
 on:
   workflow_dispatch:
 
-concurrency:
-  group: wallora-release
-  cancel-in-progress: false
-
 permissions:
   contents: write
 
 jobs:
   release:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - name: Validate version
-        id: validate
-        run: python .github/scripts/release.py validate
-
-      - if: steps.validate.outputs.release == 'true'
-        name: Set up JDK 17
+      - name: Set up JDK 17
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "17"
-          cache: gradle
+          java-version: '17'
 
-      - if: steps.validate.outputs.release == 'true'
-        name: Set up Gradle
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - if: steps.validate.outputs.release == 'true'
-        name: Decode signing key
+      - name: Decode release keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           set -euo pipefail
-          [ -n "$ANDROID_KEYSTORE_BASE64" ] || { echo "Missing ANDROID_KEYSTORE_BASE64 secret"; exit 1; }
-          printf "%s" "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/wallora-release.jks"
+          test -n "$ANDROID_KEYSTORE_BASE64" || {
+            echo "Missing ANDROID_KEYSTORE_BASE64 secret"
+            exit 1
+          }
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/wallora-release.jks"
+          chmod 600 "$RUNNER_TEMP/wallora-release.jks"
 
-      - if: steps.validate.outputs.release == 'true'
-        name: Run unit tests
-        run: |
-          chmod +x ./gradlew
-          ./gradlew testDebugUnitTest
+      - name: Validate release version
+        run: python3 .github/scripts/release.py validate
 
-      - if: steps.validate.outputs.release == 'true'
-        name: Build signed APK
+      - name: Run unit tests
+        run: ./gradlew testDebugUnitTest
+
+      - name: Build release APK
         env:
-          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/wallora-release.jks
+          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/wallora-release.jks
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          [ -n "$ANDROID_KEYSTORE_PASSWORD" ] || { echo "Missing ANDROID_KEYSTORE_PASSWORD secret"; exit 1; }
-          [ -n "$ANDROID_KEY_ALIAS" ] || { echo "Missing ANDROID_KEY_ALIAS secret"; exit 1; }
-          [ -n "$ANDROID_KEY_PASSWORD" ] || { echo "Missing ANDROID_KEY_PASSWORD secret"; exit 1; }
-          chmod +x ./gradlew
-          ./gradlew assembleRelease
+        run: python3 .github/scripts/release.py build
 
-      - if: steps.validate.outputs.release == 'true'
-        name: Generate release notes
-        run: python .github/scripts/release.py notes
+      - name: Verify release APK signature
+        run: python3 .github/scripts/release.py verify
 
-      - if: steps.validate.outputs.release == 'true'
-        name: Prepare release APK
-        id: prepare
-        run: python .github/scripts/release.py prepare
-
-      - if: steps.validate.outputs.release == 'true'
-        name: Generate update manifest
+      - name: Generate release notes
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
-        run: python .github/scripts/release.py manifest
-
-      - if: steps.validate.outputs.release == 'true'
-        name: Create release
-        env:
           GH_TOKEN: ${{ github.token }}
-        run: python .github/scripts/release.py publish
+        run: python3 .github/scripts/release.py notes
 
-      - if: steps.validate.outputs.release == 'true'
-        name: Send release APK to Telegram
+      - name: Generate update manifest
+        run: python3 .github/scripts/release.py manifest
+
+      - name: Create GitHub release
         env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          RELEASE_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-        run: python .github/scripts/telegram.py "${{ steps.prepare.outputs.apk }}" release
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/release.py release
+
+      - name: Notify Telegram
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python3 .github/scripts/release.py notify
