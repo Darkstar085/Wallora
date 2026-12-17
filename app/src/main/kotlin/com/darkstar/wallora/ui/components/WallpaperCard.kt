@@ -20,7 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
@@ -59,17 +60,21 @@ fun WallpaperCard(wallpaper: Wallpaper, favoriteStore: FavoriteStore, onClick: (
     val favoriteIds by favoriteStore.favoriteIds.collectAsState()
     val favorite = wallpaper.id in favoriteIds
     val cardRadius = dimensionResource(R.dimen.card_corner_radius)
+    val cardHeight = dimensionResource(R.dimen.card_height)
     val favPad = dimensionResource(R.dimen.favorite_button_padding)
     val favShape = RoundedCornerShape(concentricCornerRadius(cardRadius, favPad))
+    val thumbSizePx = with(LocalDensity.current) {
+        (190.dp.roundToPx()).coerceAtLeast(320) to cardHeight.roundToPx().coerceAtLeast(420)
+    }
     Surface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(dimensionResource(R.dimen.card_height)),
+        modifier = Modifier.fillMaxWidth().height(cardHeight),
         shape = RoundedCornerShape(cardRadius),
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(0.75.dp, alphaBorderColor()),
     ) {
         Box {
-            WallpaperImage(wallpaper, Modifier.fillMaxSize(), ContentScale.Crop)
+            WallpaperImage(wallpaper, Modifier.fillMaxSize(), ContentScale.Crop, targetSizePx = thumbSizePx)
             val favBg = if (LocalLiquidGlassEnabled.current) androidx.compose.ui.graphics.Color.Transparent else colorResource(R.color.favorite_scrim)
             IconButton(
                 onClick = { favoriteStore.toggle(wallpaper.id) },
@@ -88,12 +93,21 @@ fun WallpaperCard(wallpaper: Wallpaper, favoriteStore: FavoriteStore, onClick: (
 }
 
 @Composable
-fun WallpaperImage(wallpaper: Wallpaper, modifier: Modifier, contentScale: ContentScale) {
+fun WallpaperImage(
+    wallpaper: Wallpaper,
+    modifier: Modifier,
+    contentScale: ContentScale,
+    targetSizePx: Pair<Int, Int>? = null,
+) {
     val cache = LocalImageCacheManager.current
+    val request = remember(wallpaper.url, wallpaper.thumbUrl, targetSizePx) {
+        targetSizePx?.let { (w, h) -> cache.thumbnailRequest(wallpaper.thumbUrl ?: wallpaper.url, w, h) }
+            ?: cache.imageRequest(wallpaper.url)
+    }
     SubcomposeAsyncImage(
-        model = cache.imageRequest(wallpaper.url), imageLoader = cache.imageLoader, contentDescription = wallpaper.title,
+        model = request, imageLoader = cache.imageLoader, contentDescription = wallpaper.title,
         modifier = modifier, contentScale = contentScale,
-        loading = { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(dimensionResource(R.dimen.progress_icon_size)), strokeWidth = dimensionResource(R.dimen.progress_stroke_width)) } },
+        loading = { SkeletonBox(Modifier.fillMaxSize(), shape = RectangleShape) },
         error = { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) { Text(stringResource(R.string.image_unavailable), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium) } },
     )
 }

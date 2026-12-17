@@ -21,7 +21,14 @@ class ImageCacheManagerInstrumentedTest {
         assertEquals(CachePolicy.ENABLED, request.diskCachePolicy)
         assertEquals(CachePolicy.ENABLED, request.networkCachePolicy)
 
+        val thumb = cacheManager.thumbnailRequest("https://example.com/wall.jpg", 360, 540)
+        assertEquals(CachePolicy.ENABLED, thumb.memoryCachePolicy)
+        assertEquals(coil3.size.Precision.INEXACT, thumb.precision)
+
         cacheManager.clear()
+        val stats = cacheManager.stats()
+        assertEquals(0L, stats.memoryHits)
+        assertEquals(0L, stats.diskHits)
         assertEquals(0L, cacheManager.cacheSizeBytes())
         assertEquals("0 B", cacheManager.formattedSize())
         assertTrue(cacheManager.formattedBreakdown().startsWith("Disk 0 B"))
