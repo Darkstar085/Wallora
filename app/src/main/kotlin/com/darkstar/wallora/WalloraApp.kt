@@ -34,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
@@ -50,11 +51,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.darkstar.wallora.R
+import com.darkstar.wallora.data.AppUpdate
 import com.darkstar.wallora.data.PreferencesStore
+import com.darkstar.wallora.data.UpdateManager
 import com.darkstar.wallora.model.Wallpaper
 import com.darkstar.wallora.ui.components.LocalImageCacheManager
+import com.darkstar.wallora.ui.components.UpdateAvailableDialog
 import com.darkstar.wallora.ui.favorites.FavoritesScreen
 import com.darkstar.wallora.ui.home.HomeScreen
+import com.darkstar.wallora.ui.onboarding.OnboardingScreen
 import com.darkstar.wallora.ui.preview.WallpaperPreviewScreen
 import com.darkstar.wallora.ui.settings.SettingsScreen
 import com.darkstar.wallora.ui.theme.LocalGlassBackdrop
@@ -64,6 +69,7 @@ import com.darkstar.wallora.ui.theme.walloraGlass
 import io.github.itshedimisawi.vitro.Glass
 import io.github.itshedimisawi.vitro.glassBackdrop
 import io.github.itshedimisawi.vitro.rememberGlassBackdrop
+import kotlinx.coroutines.delay
 
 private enum class AppTab { HOME, FAVORITES, SETTINGS;
     @Composable fun label(): String = when (this) { HOME -> stringResource(R.string.tab_home); FAVORITES -> stringResource(R.string.tab_favorites); SETTINGS -> stringResource(R.string.tab_settings) }
@@ -79,15 +85,41 @@ fun WalloraApp(preferences: PreferencesStore) {
     var selectedTab by remember { mutableStateOf(AppTab.HOME) }
     var selectedWallpaper by remember { mutableStateOf<Wallpaper?>(null) }
     var supportSheetVisible by remember { mutableStateOf(false) }
+    var launchUpdate by remember { mutableStateOf<AppUpdate?>(null) }
     val favoriteIds by favorites.favoriteIds.collectAsState()
     val glassBackdrop = rememberGlassBackdrop()
     val liquidGlass = LocalLiquidGlassEnabled.current
 
+    if (!preferences.onboardingCompleted) {
+        CompositionLocalProvider(LocalImageCacheManager provides imageCache) {
+            OnboardingScreen(
+                repository = repository,
+                onComplete = { preferences.updateOnboardingCompleted(true) },
+            )
+        }
+        return
+    }
+
+    LaunchedEffect(Unit) {
+        delay(90_000L)
+        val pending = UpdateManager.getPendingUpdate(app)
+        if (pending != null) {
+            launchUpdate = pending
+            return@LaunchedEffect
+        }
+        UpdateManager.checkForUpdate().getOrNull()?.let { latest ->
+            UpdateManager.savePendingUpdate(app, latest)
+            launchUpdate = latest
+        }
+    }
+
     CompositionLocalProvider(
         LocalImageCacheManager provides imageCache,
         LocalGlassBackdrop provides glassBackdrop,
+        LocalLiquidGlassEnabled provides (liquidGlass && launchUpdate == null),
     ) {
-        Scaffold(bottomBar = {
+        Box(Modifier.fillMaxSize()) {
+            Scaffold(bottomBar = {
             if (selectedWallpaper == null && !supportSheetVisible) {
                 val barShape = RoundedCornerShape(dimensionResource(R.dimen.bottom_bar_corner_radius))
                 Surface(
@@ -165,6 +197,18 @@ fun WalloraApp(preferences: PreferencesStore) {
                         )
                     }
                 }
+            }
+        }
+            launchUpdate?.let { update ->
+                UpdateAvailableDialog(
+                    update = update,
+                    onDownload = {
+                        UpdateManager.savePendingUpdate(app, update)
+                        UpdateManager.enqueueDownload(app, update)
+                        launchUpdate = null
+                    },
+                    onDismiss = { launchUpdate = null },
+                )
             }
         }
     }

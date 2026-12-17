@@ -43,6 +43,9 @@ class PreferencesStore(context: Context) {
     var downloadLocationUri by mutableStateOf(preferences.getString(KEY_DOWNLOAD_LOCATION, null))
         private set
 
+    var onboardingCompleted by mutableStateOf(preferences.getBoolean(KEY_ONBOARDING_COMPLETED, false))
+        private set
+
     fun updateThemeMode(value: ThemeMode) {
         themeMode = value
         preferences.edit { putString(KEY_THEME, value.name) }
@@ -92,6 +95,11 @@ class PreferencesStore(context: Context) {
         preferences.edit { putString(KEY_DOWNLOAD_LOCATION, value) }
     }
 
+    fun updateOnboardingCompleted(value: Boolean) {
+        onboardingCompleted = value
+        preferences.edit { putBoolean(KEY_ONBOARDING_COMPLETED, value) }
+    }
+
     private fun readThemeMode(): ThemeMode = readEnum(KEY_THEME, ThemeMode.SYSTEM)
 
     private inline fun <reified T : Enum<T>> readEnum(key: String, fallback: T): T = runCatching {
@@ -110,6 +118,7 @@ class PreferencesStore(context: Context) {
         private const val KEY_CUSTOM_GRADIENT_END = "custom_gradient_end"
         private const val KEY_LIQUID_GLASS = "liquid_glass"
         private const val KEY_DOWNLOAD_LOCATION = "download_location_uri"
+        private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
         const val DEFAULT_ACCENT_COLOR = 0xFF7E57C2.toInt()
         const val DEFAULT_GRADIENT_START = 0xFF667EEA.toInt()
         const val DEFAULT_GRADIENT_END = 0xFF764BA2.toInt()
