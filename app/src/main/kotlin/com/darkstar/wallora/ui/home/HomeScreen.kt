@@ -1,6 +1,9 @@
 package com.darkstar.wallora.ui.home
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -8,6 +11,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +29,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items as lazyItems
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -33,14 +38,16 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
@@ -49,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -58,6 +66,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.integerResource
@@ -70,8 +79,11 @@ import com.darkstar.wallora.R
 import com.darkstar.wallora.data.FavoriteStore
 import com.darkstar.wallora.data.WallpaperRepository
 import com.darkstar.wallora.model.Wallpaper
+import com.darkstar.wallora.ui.components.LocalImageCacheManager
+import com.darkstar.wallora.ui.components.SkeletonBox
 import com.darkstar.wallora.ui.components.WallpaperCard
 import com.darkstar.wallora.ui.components.WallpaperImage
+import com.darkstar.wallora.ui.components.springOverscroll
 import com.darkstar.wallora.ui.theme.LocalLiquidGlassEnabled
 import com.darkstar.wallora.ui.theme.alphaBorderColor
 import com.darkstar.wallora.ui.theme.concentricCornerRadius
@@ -113,9 +125,71 @@ fun HomeScreen(repository: WallpaperRepository, favoriteStore: FavoriteStore, co
         if (selectedCategory == "All") wallpapers else wallpapers.filter { it.category == selectedCategory }
     }
 
-    PullToRefreshBox(isRefreshing = refreshing, onRefresh = ::refresh, modifier = Modifier.fillMaxSize()) {
+    val pullToRefreshState = rememberPullToRefreshState()
+    val density = LocalDensity.current
+    val gridState = rememberLazyGridState()
+    val imageCache = LocalImageCacheManager.current
+    val gridThumbPx = with(density) {
+        190.dp.roundToPx().coerceAtLeast(320) to dimensionResource(R.dimen.card_height).roundToPx().coerceAtLeast(420)
+    }
+    LaunchedEffect(displayedWallpapers, gridThumbPx) {
+        if (displayedWallpapers.isEmpty()) return@LaunchedEffect
+        snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
+            .collect { lastIndex ->
+                val start = (lastIndex - 1).coerceAtLeast(0)
+                val end = (lastIndex + 6).coerceAtMost(displayedWallpapers.lastIndex)
+                for (i in start..end) {
+                    val item = displayedWallpapers[i]
+                    imageCache.preloadThumbnail(item.thumbUrl ?: item.url, gridThumbPx.first, gridThumbPx.second)
+                }
+            }
+    }
+    val pullOffsetPx by animateFloatAsState(
+        targetValue = when {
+            refreshing -> with(density) { 52.dp.toPx() }
+            else -> with(density) { (pullToRefreshState.distanceFraction.coerceIn(0f, 1.3f) * 44f).dp.toPx() }
+        },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "pullRefreshOffset",
+    )
+    val indicatorScale by animateFloatAsState(
+        targetValue = if (refreshing || pullToRefreshState.distanceFraction > 0.05f) 1f else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "pullIndicatorScale",
+    )
+
+    PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = ::refresh,
+        state = pullToRefreshState,
+        modifier = Modifier.fillMaxSize(),
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                state = pullToRefreshState,
+                isRefreshing = refreshing,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .graphicsLayer {
+                        scaleX = indicatorScale
+                        scaleY = indicatorScale
+                    },
+            )
+        },
+    ) {
+    CompositionLocalProvider(LocalOverscrollFactory provides null) {
     LazyVerticalGrid(
-        columns = GridCells.Fixed(2), modifier = Modifier.fillMaxSize(),
+        columns = GridCells.Fixed(2),
+        state = gridState,
+        modifier = Modifier
+            .fillMaxSize()
+            .springOverscroll(allowTop = false, allowBottom = true)
+            .graphicsLayer { translationY = pullOffsetPx },
         contentPadding = PaddingValues(start = dimensionResource(R.dimen.screen_horizontal_padding), top = contentPadding.calculateTopPadding() + dimensionResource(R.dimen.home_top_spacing), end = dimensionResource(R.dimen.screen_horizontal_padding), bottom = contentPadding.calculateBottomPadding() + dimensionResource(R.dimen.screen_vertical_padding)),
         horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.grid_horizontal_spacing)), verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.grid_vertical_spacing)),
     ) {
@@ -195,6 +269,7 @@ fun HomeScreen(repository: WallpaperRepository, favoriteStore: FavoriteStore, co
         if (loading) items(loadingPlaceholderCount) { LoadingGridItem() } else items(displayedWallpapers, key = { it.id }) { wallpaper -> WallpaperCard(wallpaper, favoriteStore) { onWallpaperClick(wallpaper) } }
     }
     }
+    }
 }
 
 @Composable
@@ -222,7 +297,10 @@ private fun FeaturedCarousel(wallpapers: List<Wallpaper>, favoriteStore: Favorit
             border = BorderStroke(0.75.dp, alphaBorderColor()),
         ) {
             Box {
-                WallpaperImage(wallpaper, Modifier.fillMaxSize(), ContentScale.Crop)
+                val featuredThumbPx = with(LocalDensity.current) {
+                    360.dp.roundToPx().coerceAtLeast(720) to dimensionResource(R.dimen.featured_height).roundToPx().coerceAtLeast(640)
+                }
+                WallpaperImage(wallpaper, Modifier.fillMaxSize(), ContentScale.Crop, targetSizePx = featuredThumbPx)
                 val favBg = if (LocalLiquidGlassEnabled.current) androidx.compose.ui.graphics.Color.Transparent else colorResource(R.color.favorite_scrim)
                 IconButton(onClick = { favoriteStore.toggle(wallpaper.id) }, modifier = Modifier.align(Alignment.TopEnd).padding(favPad).walloraGlass(favShape, Glass.Clear.dimmed().interactive()).background(favBg, favShape)) {
                     AnimatedContent(
@@ -240,12 +318,20 @@ private fun FeaturedCarousel(wallpapers: List<Wallpaper>, favoriteStore: Favorit
 
 @Composable
 private fun LoadingPanel() {
-    Surface(Modifier.fillMaxWidth().height(dimensionResource(R.dimen.featured_height)), shape = RoundedCornerShape(dimensionResource(R.dimen.featured_corner_radius)), color = MaterialTheme.colorScheme.surfaceVariant) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+    SkeletonBox(
+        modifier = Modifier.fillMaxWidth().height(dimensionResource(R.dimen.featured_height)),
+        shape = RoundedCornerShape(dimensionResource(R.dimen.featured_corner_radius)),
+        showBorder = true,
+    )
 }
 
 @Composable
 private fun LoadingGridItem() {
-    Surface(Modifier.fillMaxWidth().height(dimensionResource(R.dimen.card_height)), shape = RoundedCornerShape(dimensionResource(R.dimen.card_corner_radius)), color = MaterialTheme.colorScheme.surfaceVariant) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(strokeWidth = dimensionResource(R.dimen.progress_stroke_width)) } }
+    SkeletonBox(
+        modifier = Modifier.fillMaxWidth().height(dimensionResource(R.dimen.card_height)),
+        shape = RoundedCornerShape(dimensionResource(R.dimen.card_corner_radius)),
+        showBorder = true,
+    )
 }
 
 @Composable
