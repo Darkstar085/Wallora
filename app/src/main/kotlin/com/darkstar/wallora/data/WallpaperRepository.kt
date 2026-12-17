@@ -40,6 +40,10 @@ class WallpaperRepository(
         loadMutex.withLock {
             if (!forceRefresh) {
                 cachedWallpapers?.let { return@withLock Result.success(it) }
+                readCachedWallpapers()?.let {
+                    cachedWallpapers = it
+                    return@withLock Result.success(it)
+                }
             }
             try {
             val request = Request.Builder().url(API_URL).build()
@@ -80,6 +84,7 @@ class WallpaperRepository(
                         format = item.getString("format"),
                         path = item.getString("path"),
                         url = item.getString("url"),
+                        thumbUrl = item.optString("thumb_url").takeIf { it.isNotBlank() },
                         filename = item.optString("filename").ifBlank { item.getString("path").substringAfterLast('/') },
                         fileSizeBytes = item.optLong("file_size_bytes", 0L),
                         addedAt = item.optString("added_at").takeIf { it.isNotBlank() },

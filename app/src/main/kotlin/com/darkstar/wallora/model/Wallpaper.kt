@@ -9,6 +9,7 @@ data class Wallpaper(
     val format: String,
     val path: String,
     val url: String,
+    val thumbUrl: String? = null,
     val filename: String = path.substringAfterLast('/'),
     val fileSizeBytes: Long = 0L,
     val addedAt: String? = null,
