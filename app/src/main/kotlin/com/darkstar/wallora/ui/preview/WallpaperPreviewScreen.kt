@@ -15,6 +15,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -45,7 +46,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -94,6 +97,7 @@ import io.github.itshedimisawi.vitro.glassBackdrop
 import io.github.itshedimisawi.vitro.rememberGlassBackdrop
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -108,6 +112,12 @@ fun WallpaperPreviewScreen(wallpaper: Wallpaper, isFavorite: Boolean, preference
     var downloadProgress by remember { mutableStateOf(WallpaperDownloadProgress()) }
     var downloadJob by remember { mutableStateOf<Job?>(null) }
     var resultMessage by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(resultMessage) {
+        if (resultMessage != null) {
+            delay(3000L)
+            resultMessage = null
+        }
+    }
     var showTargetDialog by remember { mutableStateOf(false) }
     var showInfoDialog by remember { mutableStateOf(false) }
     var showOverlay by remember { mutableStateOf(true) }
@@ -219,8 +229,6 @@ fun WallpaperPreviewScreen(wallpaper: Wallpaper, isFavorite: Boolean, preference
             Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxWidth().align(Alignment.BottomCenter).background(Brush.verticalGradient(listOf(colorResource(R.color.transparent), colorResource(R.color.preview_overlay)))).padding(dimensionResource(R.dimen.preview_content_padding))) {
                 Column {
-                    Text(currentWallpaper.title, color = colorResource(R.color.preview_text), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.size(dimensionResource(R.dimen.preview_content_spacing)))
                     val liquidGlass = LocalLiquidGlassEnabled.current
                     val actionBg = if (liquidGlass) androidx.compose.ui.graphics.Color.Transparent else colorResource(R.color.favorite_button_light_scrim)
                     Row(horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.preview_button_spacing)), verticalAlignment = Alignment.CenterVertically) {
@@ -306,14 +314,17 @@ fun WallpaperPreviewScreen(wallpaper: Wallpaper, isFavorite: Boolean, preference
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = { showTargetDialog = false }) { Text(stringResource(R.string.cancel)) }
+                OutlinedButton(
+                    onClick = { showTargetDialog = false },
+                    border = BorderStroke(0.75.dp, LocalContentColor.current.copy(alpha = 0.28f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = LocalContentColor.current),
+                    shape = CircleShape,
+                ) { Text(stringResource(R.string.cancel)) }
             }
         }
     }
     if (showInfoDialog) {
         WalloraGlassDialog(onDismiss = { showInfoDialog = false }) {
-            Text(currentWallpaper.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.size(dimensionResource(R.dimen.small_spacing)))
             Column(verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.tiny_spacing))) {
                 Text(stringResource(R.string.filename_label, currentWallpaper.filename))
                 Text(stringResource(R.string.dimensions_label, currentWallpaper.width, currentWallpaper.height))
@@ -322,7 +333,12 @@ fun WallpaperPreviewScreen(wallpaper: Wallpaper, isFavorite: Boolean, preference
             }
             Spacer(Modifier.size(dimensionResource(R.dimen.small_spacing)))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = { showInfoDialog = false }) { Text(stringResource(R.string.close)) }
+                OutlinedButton(
+                    onClick = { showInfoDialog = false },
+                    border = BorderStroke(0.75.dp, LocalContentColor.current.copy(alpha = 0.28f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = LocalContentColor.current),
+                    shape = CircleShape,
+                ) { Text(stringResource(R.string.close)) }
             }
         }
     }

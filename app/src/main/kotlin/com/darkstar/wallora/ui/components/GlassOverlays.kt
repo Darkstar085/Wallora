@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -63,11 +64,15 @@ fun WalloraGlassDialog(
                 )
                 .walloraGlass(shape = shape, glass = Glass.Regular),
             shape = shape,
-            color = if (liquidGlass) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
-            border = if (liquidGlass) null else BorderStroke(0.85.dp, alphaBorderColor()),
+            color = if (liquidGlass) Color(0xFF0E1016).copy(alpha = 0.56f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+            border = if (liquidGlass) BorderStroke(0.85.dp, Color.White.copy(alpha = 0.24f)) else BorderStroke(0.85.dp, alphaBorderColor()),
             tonalElevation = if (liquidGlass) 0.dp else 6.dp,
         ) {
-            CompositionLocalProvider(LocalLiquidGlassEnabled provides false) {
+            val contentColor = if (liquidGlass) Color.White else MaterialTheme.colorScheme.onSurface
+            CompositionLocalProvider(
+                LocalLiquidGlassEnabled provides false,
+                LocalContentColor provides contentColor,
+            ) {
                 Column(
                     modifier = Modifier.padding(24.dp),
                     content = content,
