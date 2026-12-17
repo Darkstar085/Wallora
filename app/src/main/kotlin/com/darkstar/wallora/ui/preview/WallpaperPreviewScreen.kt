@@ -31,7 +31,10 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Notifications
+import com.darkstar.wallora.ui.components.PermissionPromptDialog
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Info
@@ -48,6 +51,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -67,16 +71,19 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.core.content.ContextCompat
 import com.darkstar.wallora.R
 import com.darkstar.wallora.data.NotificationHelper
 import com.darkstar.wallora.data.PreferencesStore
 import com.darkstar.wallora.data.WallpaperApplier
+import com.darkstar.wallora.data.WallpaperDownloadProgress
 import com.darkstar.wallora.data.WallpaperDownloader
 import com.darkstar.wallora.data.WallpaperRepository
 import com.darkstar.wallora.model.Wallpaper
 import com.darkstar.wallora.model.WallpaperTarget
+import com.darkstar.wallora.ui.components.LocalImageCacheManager
 import com.darkstar.wallora.ui.components.WalloraGlassDialog
 import com.darkstar.wallora.ui.components.WallpaperImage
 import com.darkstar.wallora.ui.theme.LocalGlassBackdrop
@@ -85,6 +92,8 @@ import com.darkstar.wallora.ui.theme.walloraGlass
 import io.github.itshedimisawi.vitro.Glass
 import io.github.itshedimisawi.vitro.glassBackdrop
 import io.github.itshedimisawi.vitro.rememberGlassBackdrop
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -96,6 +105,8 @@ fun WallpaperPreviewScreen(wallpaper: Wallpaper, isFavorite: Boolean, preference
     var favorite by remember(wallpaper.id, isFavorite) { mutableStateOf(isFavorite) }
     var applying by remember { mutableStateOf(false) }
     var downloading by remember { mutableStateOf(false) }
+    var downloadProgress by remember { mutableStateOf(WallpaperDownloadProgress()) }
+    var downloadJob by remember { mutableStateOf<Job?>(null) }
     var resultMessage by remember { mutableStateOf<String?>(null) }
     var showTargetDialog by remember { mutableStateOf(false) }
     var showInfoDialog by remember { mutableStateOf(false) }
@@ -109,21 +120,46 @@ fun WallpaperPreviewScreen(wallpaper: Wallpaper, isFavorite: Boolean, preference
         if (target != pagerState.currentPage) pagerState.scrollToPage(target)
     }
     val currentWallpaper = wallpapers.getOrElse(pagerState.currentPage) { wallpaper }
+    val imageCache = LocalImageCacheManager.current
+
+    DisposableEffect(pagerState.currentPage, wallpapers) {
+        val disposables = if (wallpapers.size > 1) {
+            listOf(pagerState.currentPage - 1, pagerState.currentPage + 1)
+                .filter { it in wallpapers.indices && it != pagerState.currentPage }
+                .map { idx -> imageCache.preload(wallpapers[idx].url) }
+        } else {
+            emptyList()
+        }
+        onDispose { disposables.forEach { it.dispose() } }
+    }
 
     fun performDownload() {
-        if (downloading) return
+        if (downloading || WallpaperDownloader.isDownloading(currentWallpaper.id)) return
         downloading = true
+        downloadProgress = WallpaperDownloadProgress()
         resultMessage = null
-        scope.launch {
-            WallpaperDownloader(context).download(currentWallpaper, preferences.downloadLocationUri)
-                .onSuccess { uri ->
+        downloadJob = scope.launch {
+            try {
+                WallpaperDownloader(context).download(currentWallpaper, preferences.downloadLocationUri) { progress ->
+                    downloadProgress = progress
+                }.onSuccess { uri ->
                     resultMessage = context.getString(R.string.saved_wallpaper, currentWallpaper.filename)
                     NotificationHelper.showDownloadComplete(context, uri, currentWallpaper.filename)
-                }
-                .onFailure { resultMessage = it.message ?: context.getString(R.string.couldnt_download_wallpaper) }
-            downloading = false
+                }.onFailure { resultMessage = it.message ?: context.getString(R.string.couldnt_download_wallpaper) }
+            } catch (_: CancellationException) {
+                resultMessage = context.getString(R.string.download_cancelled)
+            } finally {
+                downloading = false
+                downloadJob = null
+            }
         }
     }
+
+    fun cancelDownload() {
+        downloadJob?.cancel()
+    }
+
+    var showNotificationRationale by remember { mutableStateOf(false) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -133,7 +169,7 @@ fun WallpaperPreviewScreen(wallpaper: Wallpaper, isFavorite: Boolean, preference
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
-            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            showNotificationRationale = true
         } else {
             performDownload()
         }
@@ -203,7 +239,37 @@ fun WallpaperPreviewScreen(wallpaper: Wallpaper, isFavorite: Boolean, preference
                             },
                             modifier = Modifier.weight(1f).walloraGlass(glass = Glass.Regular.interactive()),
                         ) { if (applying) CircularProgressIndicator(modifier = Modifier.size(dimensionResource(R.dimen.preview_button_icon_size)), strokeWidth = dimensionResource(R.dimen.progress_stroke_width)) else Text(stringResource(R.string.set_wallpaper)) }
-                        IconButton(onClick = ::downloadWallpaper, enabled = !downloading, modifier = Modifier.size(dimensionResource(R.dimen.preview_favorite_size)).walloraGlass(CircleShape, Glass.Clear.dimmed().interactive()).background(actionBg, CircleShape)) { if (downloading) CircularProgressIndicator(modifier = Modifier.size(dimensionResource(R.dimen.preview_button_icon_size)), strokeWidth = dimensionResource(R.dimen.progress_stroke_width)) else Icon(Icons.Outlined.Download, contentDescription = stringResource(R.string.download), tint = colorResource(R.color.preview_text)) }
+                        IconButton(
+                            onClick = { if (downloading) cancelDownload() else downloadWallpaper() },
+                            modifier = Modifier.size(dimensionResource(R.dimen.preview_favorite_size)).walloraGlass(CircleShape, Glass.Clear.dimmed().interactive()).background(actionBg, CircleShape),
+                        ) {
+                            if (downloading) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    if (downloadProgress.totalBytes > 0L) {
+                                        CircularProgressIndicator(
+                                            progress = { (downloadProgress.percent / 100f).coerceIn(0f, 1f) },
+                                            modifier = Modifier.size(dimensionResource(R.dimen.preview_button_icon_size) + 8.dp),
+                                            strokeWidth = dimensionResource(R.dimen.progress_stroke_width),
+                                            color = colorResource(R.color.preview_text),
+                                        )
+                                    } else {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(dimensionResource(R.dimen.preview_button_icon_size) + 8.dp),
+                                            strokeWidth = dimensionResource(R.dimen.progress_stroke_width),
+                                            color = colorResource(R.color.preview_text),
+                                        )
+                                    }
+                                    Icon(
+                                        Icons.Outlined.Close,
+                                        contentDescription = stringResource(R.string.cancel_download),
+                                        tint = colorResource(R.color.preview_text),
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                }
+                            } else {
+                                Icon(Icons.Outlined.Download, contentDescription = stringResource(R.string.download), tint = colorResource(R.color.preview_text))
+                            }
+                        }
                         IconButton(onClick = { showInfoDialog = true }, modifier = Modifier.size(dimensionResource(R.dimen.preview_favorite_size)).walloraGlass(CircleShape, Glass.Clear.dimmed().interactive()).background(actionBg, CircleShape)) { Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.info), tint = colorResource(R.color.preview_text)) }
                         IconButton(onClick = { favorite = !favorite; onToggleFavorite(currentWallpaper.id) }, modifier = Modifier.size(dimensionResource(R.dimen.preview_favorite_size)).walloraGlass(CircleShape, Glass.Clear.dimmed().interactive()).background(actionBg, CircleShape)) {
                             AnimatedContent(
@@ -259,6 +325,25 @@ fun WallpaperPreviewScreen(wallpaper: Wallpaper, isFavorite: Boolean, preference
                 TextButton(onClick = { showInfoDialog = false }) { Text(stringResource(R.string.close)) }
             }
         }
+    }
+    if (showNotificationRationale) {
+        PermissionPromptDialog(
+            icon = Icons.Outlined.Notifications,
+            title = stringResource(R.string.permission_notifications_title),
+            description = stringResource(R.string.permission_notifications_desc),
+            onAllow = {
+                showNotificationRationale = false
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    performDownload()
+                }
+            },
+            onDismiss = {
+                showNotificationRationale = false
+                performDownload()
+            },
+        )
     }
     }
 }
