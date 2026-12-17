@@ -106,9 +106,20 @@ object UpdateManager {
         }.getOrNull()
     }
 
-    private fun parseNotes(body: String): List<String> = body.lineSequence().map(String::trim)
-        .filter { it.startsWith("- ") }.map { it.removePrefix("- ").trim() }
-        .filter(String::isNotBlank).distinct().toList()
+    private fun parseNotes(body: String): List<String> = body.lineSequence()
+        .map(String::trim)
+        .filter { line ->
+            line.isNotBlank() &&
+                !line.startsWith("#") &&
+                !line.startsWith("---") &&
+                !line.startsWith("**Full Changelog:**", ignoreCase = true)
+        }
+        .map { line ->
+            line.removePrefix("- ").removePrefix("* ").removePrefix("• ").trim()
+        }
+        .filter(String::isNotBlank)
+        .distinct()
+        .toList()
 
     fun savePendingUpdate(context: Context, update: AppUpdate) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {

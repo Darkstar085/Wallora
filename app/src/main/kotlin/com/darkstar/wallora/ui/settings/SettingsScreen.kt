@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,6 +22,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.border
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.Image
@@ -57,6 +59,10 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.runtime.CompositionLocalProvider
+import com.darkstar.wallora.ui.components.PermissionPromptDialog
+import com.darkstar.wallora.ui.components.UpdateAvailableDialog
+import com.darkstar.wallora.ui.components.springOverscroll
 import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DownloadForOffline
@@ -73,6 +79,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -89,6 +96,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -113,6 +123,7 @@ import com.darkstar.wallora.ui.theme.LocalAccentBrush
 import com.darkstar.wallora.ui.theme.LocalLiquidGlassEnabled
 import com.darkstar.wallora.ui.theme.LocalLiquidGlassPreferred
 import com.darkstar.wallora.ui.theme.alphaBorderColor
+import com.darkstar.wallora.ui.theme.bouncePress
 import com.darkstar.wallora.ui.theme.bouncePress
 import com.darkstar.wallora.ui.theme.walloraGlass
 import io.github.itshedimisawi.vitro.Glass
@@ -212,9 +223,28 @@ fun SettingsScreen(
         ThemeMode.DARK -> true
     }
 
-    val notificationsAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-    val unknownAppsAllowed = runCatching { context.packageManager.canRequestPackageInstalls() }.getOrDefault(false)
+    var notificationsAllowed by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    var unknownAppsAllowed by remember {
+        mutableStateOf(runCatching { context.packageManager.canRequestPackageInstalls() }.getOrDefault(false))
+    }
+    var pendingSystemPermission by remember { mutableStateOf<String?>(null) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                notificationsAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                unknownAppsAllowed = runCatching { context.packageManager.canRequestPackageInstalls() }.getOrDefault(false)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     BackHandler(enabled = selectedCategory != null) {
         closeCategory()
@@ -234,10 +264,12 @@ fun SettingsScreen(
         },
         label = "wallora_settings_category",
     ) { category ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+        CompositionLocalProvider(LocalOverscrollFactory provides null) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .springOverscroll()
+                    .verticalScroll(rememberScrollState())
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
@@ -367,11 +399,15 @@ fun SettingsScreen(
                             subtitle = stringResource(R.string.notifications_subtitle),
                             allowed = notificationsAllowed,
                             onClick = {
-                                context.startActivity(
-                                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                                        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                                    },
-                                )
+                                if (!notificationsAllowed) {
+                                    pendingSystemPermission = "notifications"
+                                } else {
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                        },
+                                    )
+                                }
                             },
                         )
                         SettingsPermissionRow(
@@ -380,12 +416,16 @@ fun SettingsScreen(
                             subtitle = stringResource(R.string.install_unknown_apps_subtitle),
                             allowed = unknownAppsAllowed,
                             onClick = {
-                                context.startActivity(
-                                    Intent(
-                                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                        "package:${context.packageName}".toUri(),
-                                    ),
-                                )
+                                if (!unknownAppsAllowed) {
+                                    pendingSystemPermission = "install"
+                                } else {
+                                    context.startActivity(
+                                        Intent(
+                                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                            "package:${context.packageName}".toUri(),
+                                        ),
+                                    )
+                                }
                             },
                         )
                     }
@@ -401,6 +441,7 @@ fun SettingsScreen(
                     )
                 }
             }
+        }
         }
     }
 
@@ -435,7 +476,6 @@ fun SettingsScreen(
         if (!checkingUpdate) {
             UpdateAvailableDialog(
                 update = latest,
-                appIcon = appIcon,
                 onDownload = {
                     UpdateManager.savePendingUpdate(context, latest)
                     UpdateManager.enqueueDownload(context, latest)
@@ -444,6 +484,36 @@ fun SettingsScreen(
                 onDismiss = { update = null },
             )
         }
+    }
+
+    pendingSystemPermission?.let { perm ->
+        val isNotif = perm == "notifications"
+        PermissionPromptDialog(
+            icon = if (isNotif) Icons.Default.Notifications else Icons.Default.Security,
+            title = stringResource(if (isNotif) R.string.permission_notifications_title else R.string.permission_install_title),
+            description = stringResource(if (isNotif) R.string.permission_notifications_desc else R.string.permission_install_desc),
+            onAllow = {
+                pendingSystemPermission = null
+                try {
+                    if (isNotif) {
+                        context.startActivity(
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                            },
+                        )
+                    } else {
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                "package:${context.packageName}".toUri(),
+                            ),
+                        )
+                    }
+                } catch (_: Exception) {
+                }
+            },
+            onDismiss = { pendingSystemPermission = null },
+        )
     }
 
     if (showClearCacheDialog) {
@@ -473,7 +543,10 @@ fun SettingsScreen(
         fun openSupportUrl(url: String) {
             showSupportSheet = false
             onSupportSheetVisibilityChanged(false)
-            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+            } catch (_: Exception) {
+            }
         }
         WalloraGlassSheet(
             onDismiss = {
@@ -654,125 +727,4 @@ private fun categoryTitle(category: SettingsCategory): String = when (category) 
     SettingsCategory.STORAGE -> stringResource(R.string.storage)
     SettingsCategory.SYSTEM -> stringResource(R.string.system)
     SettingsCategory.ABOUT -> stringResource(R.string.about)
-}
-
-@Composable
-private fun UpdateAvailableDialog(
-    update: AppUpdate,
-    appIcon: ImageBitmap,
-    onDownload: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    WalloraGlassDialog(
-        onDismiss = onDismiss,
-        modifier = Modifier.heightIn(max = 760.dp),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Image(
-                        bitmap = appIcon,
-                        contentDescription = stringResource(R.string.app_name),
-                        modifier = Modifier
-                            .size(64.dp)
-                            .clip(RoundedCornerShape(18.dp)),
-                    )
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(start = 14.dp),
-                    ) {
-                        Text(
-                            stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            stringResource(R.string.update_subtitle),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                    }
-                }
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Text(
-                        stringResource(R.string.update_version_description, update.version),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(stringResource(R.string.your_version), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
-                                Text(BuildConfig.VERSION_NAME, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                            }
-                            Text("→", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(stringResource(R.string.latest_version), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
-                                Text(update.version, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                    if (update.notes.isNotEmpty()) {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(20.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                        ) {
-                            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Text(stringResource(R.string.whats_new), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(max = 360.dp)
-                                        .verticalScroll(rememberScrollState()),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    update.notes.forEach { note ->
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                            Text("•", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
-                                            Text(note, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                    ) {
-                        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Outlined.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Text(stringResource(R.string.update_preserved_message), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f), shape = RoundedCornerShape(18.dp)) {
-                        Text(stringResource(R.string.not_now), maxLines = 1)
-                    }
-                    Button(onClick = onDownload, modifier = Modifier.weight(1f), shape = RoundedCornerShape(18.dp)) {
-                        Icon(Icons.Outlined.DownloadForOffline, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.size(6.dp))
-                        Text(stringResource(R.string.download_now), maxLines = 1)
-                    }
-                }
-        }
-    }
 }
