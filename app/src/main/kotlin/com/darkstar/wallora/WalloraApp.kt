@@ -70,6 +70,7 @@ import com.darkstar.wallora.ui.settings.SettingsScreen
 import com.darkstar.wallora.ui.theme.LocalGlassBackdrop
 import com.darkstar.wallora.ui.theme.LocalLiquidGlassEnabled
 import com.darkstar.wallora.ui.theme.alphaBorderColor
+import com.darkstar.wallora.ui.theme.concentricCornerRadius
 import com.darkstar.wallora.ui.theme.walloraGlass
 import io.github.itshedimisawi.vitro.Glass
 import io.github.itshedimisawi.vitro.glassBackdrop
@@ -145,6 +146,9 @@ fun WalloraApp(preferences: PreferencesStore) {
                 ),
             ) {
                 val barShape = RoundedCornerShape(dimensionResource(R.dimen.bottom_bar_corner_radius))
+                val barRadius = dimensionResource(R.dimen.bottom_bar_corner_radius)
+                val barPad = dimensionResource(R.dimen.bottom_bar_content_vertical_padding)
+                val itemShape = RoundedCornerShape(concentricCornerRadius(barRadius, barPad, 0.85.dp))
                 Surface(
                     Modifier
                         .fillMaxWidth()
@@ -156,7 +160,7 @@ fun WalloraApp(preferences: PreferencesStore) {
                     border = if (liquidGlass) null else BorderStroke(0.85.dp, alphaBorderColor()),
                     tonalElevation = if (liquidGlass) 0.dp else dimensionResource(R.dimen.bottom_bar_elevation),
                 ) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = dimensionResource(R.dimen.bottom_bar_content_horizontal_padding), vertical = dimensionResource(R.dimen.bottom_bar_content_vertical_padding)), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = dimensionResource(R.dimen.bottom_bar_content_horizontal_padding), vertical = barPad), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                         AppTab.entries.forEach { tab ->
                             val selected = selectedTab == tab
                             val tint by animateColorAsState(
@@ -164,7 +168,7 @@ fun WalloraApp(preferences: PreferencesStore) {
                                 animationSpec = tween(180),
                                 label = "tabTint",
                             )
-                            Surface(onClick = { selectedTab = tab }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(dimensionResource(R.dimen.bottom_bar_item_corner_radius)), color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Color.Transparent) {
+                            Surface(onClick = { selectedTab = tab }, modifier = Modifier.weight(1f), shape = itemShape, color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Color.Transparent) {
                                 Column(Modifier.padding(vertical = dimensionResource(R.dimen.bottom_bar_item_vertical_padding)), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.bottom_bar_item_spacing))) {
                                     AnimatedContent(
                                         targetState = selected,

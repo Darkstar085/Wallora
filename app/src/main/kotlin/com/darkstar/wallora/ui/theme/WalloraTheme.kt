@@ -64,8 +64,19 @@ val LocalLiquidGlassEnabled = staticCompositionLocalOf { true }
 val LocalLiquidGlassPreferred = staticCompositionLocalOf { true }
 val LocalGlassBackdrop = staticCompositionLocalOf<GlassBackdrop?> { null }
 
-fun concentricCornerRadius(outer: Dp, padding: Dp, border: Dp = 0.dp): Dp =
-    (outer - padding - border).coerceAtLeast(outer / 2f)
+fun concentricCornerRadius(outer: Dp, padding: Dp, border: Dp = 0.dp, ownRadius: Dp = outer): Dp {
+    val gap = (padding + border).coerceAtLeast(0.dp)
+    val halfOuter = outer / 2f
+    return when {
+        gap <= halfOuter -> (outer - gap).coerceAtLeast(halfOuter)
+        gap <= outer -> halfOuter
+        gap < outer * 2f -> {
+            val t = ((gap - outer) / outer).coerceIn(0f, 1f)
+            halfOuter + (ownRadius - halfOuter) * t
+        }
+        else -> ownRadius
+    }
+}
 
 @Composable
 fun alphaBorderColor(isDark: Boolean = LocalGlassDarkTheme.current ?: isSystemInDarkTheme()): Color =
