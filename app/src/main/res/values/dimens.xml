@@ -27,7 +27,7 @@
     <dimen name="progress_stroke_width">2dp</dimen>
     <dimen name="pager_page_spacing">0dp</dimen>
     <dimen name="bottom_bar_horizontal_padding">16dp</dimen>
-    <dimen name="bottom_bar_vertical_padding">12dp</dimen>
+    <dimen name="bottom_bar_vertical_padding">4dp</dimen>
     <dimen name="bottom_bar_corner_radius">32dp</dimen>
     <dimen name="bottom_bar_content_horizontal_padding">4dp</dimen>
     <dimen name="bottom_bar_content_vertical_padding">4dp</dimen>

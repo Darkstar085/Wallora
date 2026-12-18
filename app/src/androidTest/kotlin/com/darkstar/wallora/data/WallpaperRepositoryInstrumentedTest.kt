@@ -125,9 +125,13 @@ class WallpaperRepositoryInstrumentedTest {
 
         val first = repo.getSessionWallpapers().getOrThrow().map { it.id }
         val second = repo.getSessionWallpapers().getOrThrow().map { it.id }
-        assertEquals(1, networkCalls)
+        assertEquals(0, networkCalls)
         assertEquals(first, second)
         assertEquals(first, repo.peekSessionWallpapers()?.map { it.id })
+
+        val refreshed = repo.getSessionWallpapers(forceRefresh = true).getOrThrow().map { it.id }
+        assertEquals(1, networkCalls)
+        assertEquals(first.toSet(), refreshed.toSet())
         } finally { tempDir.deleteRecursively() }
     }
 }

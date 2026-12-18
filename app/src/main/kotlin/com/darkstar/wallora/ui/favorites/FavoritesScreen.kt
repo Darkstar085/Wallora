@@ -165,7 +165,7 @@ fun FavoritesScreen(
                     Text(stringResource(R.string.favorites_subtitle), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            items(favorites, key = { it.id }) { wallpaper -> WallpaperCard(wallpaper, favoriteStore) { onWallpaperClick(wallpaper) } }
+            items(favorites, key = { it.id }) { wallpaper -> WallpaperCard(wallpaper, favoriteStore, Modifier.animateItem()) { onWallpaperClick(wallpaper) } }
         }
     }
 }

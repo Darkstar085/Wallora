@@ -297,7 +297,7 @@ fun HomeScreen(repository: WallpaperRepository, favoriteStore: FavoriteStore, co
                 Spacer(Modifier.height(dimensionResource(R.dimen.small_spacing)))
             }
         }
-        if (loading) items(loadingPlaceholderCount) { LoadingGridItem() } else items(displayedWallpapers, key = { it.id }) { wallpaper -> WallpaperCard(wallpaper, favoriteStore) { onWallpaperClick(wallpaper) } }
+        if (loading) items(loadingPlaceholderCount) { LoadingGridItem() } else items(displayedWallpapers, key = { it.id }) { wallpaper -> WallpaperCard(wallpaper, favoriteStore, Modifier.animateItem()) { onWallpaperClick(wallpaper) } }
     }
     }
     }
