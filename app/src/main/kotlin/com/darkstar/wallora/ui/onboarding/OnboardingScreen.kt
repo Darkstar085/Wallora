@@ -66,6 +66,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,6 +81,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -113,7 +115,9 @@ import com.darkstar.wallora.ui.components.LocalImageCacheManager
 import com.darkstar.wallora.ui.components.PermissionPromptDialog
 import com.darkstar.wallora.ui.theme.LocalGlassBackdrop
 import com.darkstar.wallora.ui.theme.LocalLiquidGlassEnabled
+import com.darkstar.wallora.ui.theme.alphaBorderColor
 import com.darkstar.wallora.ui.theme.bouncePress
+import com.darkstar.wallora.ui.theme.concentricCornerRadius
 import com.darkstar.wallora.ui.theme.walloraGlass
 import io.github.itshedimisawi.vitro.Glass
 import io.github.itshedimisawi.vitro.glassBackdrop
@@ -128,9 +132,20 @@ private val ObsidianBlack = Color(0xFF080808)
 private val ObsidianCard = Color(0xFF10131C)
 private val ChromeSilver = Color(0xFFCDCBCA)
 private val MutedSilver = Color(0xFF8E93A2)
-private val CobaltCore = Color(0xFF0002CC)
-private val CobaltGlow = Color(0xFF234BFF)
-private val CobaltBright = Color(0xFF5E88FF)
+
+private data class OnboardingAccents(
+    val core: Color,
+    val glow: Color,
+    val bright: Color,
+)
+
+private val LocalOnboardingAccents = staticCompositionLocalOf {
+    OnboardingAccents(
+        core = Color(0xFF1D4ED8),
+        glow = Color(0xFF2563EB),
+        bright = Color(0xFF3B82F6),
+    )
+}
 
 private enum class PendingPermissionPrompt { NOTIFICATIONS, INSTALL_PACKAGES }
 
@@ -204,9 +219,19 @@ fun OnboardingScreen(
         label = "pulseGlow",
     )
 
+    val primary = MaterialTheme.colorScheme.primary
+    val accents = remember(primary) {
+        OnboardingAccents(
+            core = lerp(primary, ObsidianBlack, 0.45f),
+            glow = lerp(primary, ObsidianBlack, 0.18f),
+            bright = primary,
+        )
+    }
+
     CompositionLocalProvider(
         LocalGlassBackdrop provides glassBackdrop,
         LocalLiquidGlassEnabled provides (activePrompt == null),
+        LocalOnboardingAccents provides accents,
     ) {
         Box(
             modifier = Modifier
@@ -291,7 +316,7 @@ fun OnboardingScreen(
                                 .height(8.dp)
                                 .width(dotWidth)
                                 .clip(CircleShape)
-                                .background(if (active) CobaltBright else ChromeSilver.copy(alpha = 0.28f)),
+                                .background(if (active) accents.bright else ChromeSilver.copy(alpha = 0.28f)),
                         )
                     }
                 }
@@ -299,79 +324,77 @@ fun OnboardingScreen(
                 Spacer(Modifier.height(22.dp))
 
                 val ctaInteraction = remember { MutableInteractionSource() }
-                Box(
+                val liquidGlass = LocalLiquidGlassEnabled.current
+                val pillRadius = 28.dp
+                val pillInset = 4.dp
+                val outerPillShape = RoundedCornerShape(pillRadius)
+                val innerPillShape = RoundedCornerShape(concentricCornerRadius(pillRadius, pillInset, 0.85.dp))
+                Surface(
+                    onClick = {
+                        if (pagerState.currentPage < 3) {
+                            scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+                        } else if (!notificationsGranted && !askedNotificationOnContinue && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            askedNotificationOnContinue = true
+                            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            onComplete()
+                        }
+                    },
+                    interactionSource = ctaInteraction,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp)
                         .bouncePress(ctaInteraction)
                         .walloraGlass(
-                            shape = CircleShape,
+                            shape = outerPillShape,
                             glass = Glass.Regular.interactive(),
-                            drawBorder = false,
-                        )
-                        .background(
-                            brush = Brush.horizontalGradient(
-                                colors = if (pagerState.currentPage == 3) {
-                                    listOf(CobaltCore, CobaltGlow, CobaltCore)
-                                } else {
-                                    listOf(CobaltCore.copy(alpha = 0.85f), CobaltGlow.copy(alpha = 0.65f), ObsidianCard.copy(alpha = 0.9f))
-                                },
-                            ),
-                            shape = CircleShape,
-                        )
-                        .border(
-                            width = 1.dp,
-                            brush = Brush.horizontalGradient(
-                                listOf(CobaltBright.copy(alpha = 0.8f), ChromeSilver.copy(alpha = 0.45f), CobaltBright.copy(alpha = 0.8f)),
-                            ),
-                            shape = CircleShape,
-                        )
-                        .clip(CircleShape)
-                        .clickable(
-                            interactionSource = ctaInteraction,
-                            indication = null,
-                        ) {
-                            if (pagerState.currentPage < 3) {
-                                scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
-                            } else if (!notificationsGranted && !askedNotificationOnContinue && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                askedNotificationOnContinue = true
-                                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            } else {
-                                onComplete()
-                            }
-                        },
-                    contentAlignment = Alignment.Center,
+                            drawBorder = liquidGlass,
+                        ),
+                    shape = outerPillShape,
+                    color = if (liquidGlass) Color.Transparent else ObsidianCard.copy(alpha = 0.94f),
+                    border = if (liquidGlass) null else BorderStroke(0.85.dp, alphaBorderColor()),
                 ) {
-                    AnimatedContent(
-                        targetState = pagerState.currentPage,
-                        transitionSpec = {
-                            (fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 3 }) togetherWith
-                                (fadeOut(tween(150)) + slideOutVertically(tween(150)) { -it / 3 })
-                        },
-                        label = "ctaLabel",
-                    ) { page ->
-                        val ctaText = when (page) {
-                            0 -> stringResource(R.string.onboarding_cta_1)
-                            1 -> stringResource(R.string.onboarding_cta_2)
-                            2 -> stringResource(R.string.onboarding_cta_3)
-                            else -> stringResource(R.string.onboarding_cta_4)
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Text(
-                                text = ctaText,
-                                color = ChromeSilver,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                contentDescription = null,
-                                tint = ChromeSilver,
-                                modifier = Modifier.size(18.dp),
-                            )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(pillInset)
+                            .background(
+                                color = accents.bright.copy(alpha = if (pagerState.currentPage == 3) 0.22f else 0.16f),
+                                shape = innerPillShape,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AnimatedContent(
+                            targetState = pagerState.currentPage,
+                            transitionSpec = {
+                                (fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 3 }) togetherWith
+                                    (fadeOut(tween(150)) + slideOutVertically(tween(150)) { -it / 3 })
+                            },
+                            label = "ctaLabel",
+                        ) { page ->
+                            val ctaText = when (page) {
+                                0 -> stringResource(R.string.onboarding_cta_1)
+                                1 -> stringResource(R.string.onboarding_cta_2)
+                                2 -> stringResource(R.string.onboarding_cta_3)
+                                else -> stringResource(R.string.onboarding_cta_4)
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Text(
+                                    text = ctaText,
+                                    color = accents.bright,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                    contentDescription = null,
+                                    tint = accents.bright,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -383,7 +406,7 @@ fun OnboardingScreen(
                         icon = Icons.Outlined.Notifications,
                         title = stringResource(R.string.permission_notifications_title),
                         description = stringResource(R.string.permission_notifications_desc),
-                        accentColor = CobaltBright,
+                        accentColor = accents.bright,
                         onAllow = {
                             activePrompt = null
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -397,7 +420,7 @@ fun OnboardingScreen(
                         icon = Icons.Outlined.Security,
                         title = stringResource(R.string.permission_install_title),
                         description = stringResource(R.string.permission_install_desc),
-                        accentColor = CobaltBright,
+                        accentColor = accents.bright,
                         onAllow = {
                             activePrompt = null
                             try {
@@ -420,14 +443,15 @@ fun OnboardingScreen(
 
 @Composable
 private fun OnboardingBackgroundCanvas(pulseGlow: Float, floatPhase: Float) {
+    val accents = LocalOnboardingAccents.current
     Canvas(modifier = Modifier.fillMaxSize()) {
         // Deep diagonal aurora sweep
         drawRect(
             brush = Brush.linearGradient(
                 colors = listOf(
                     Color.Transparent,
-                    CobaltCore.copy(alpha = 0.14f * pulseGlow),
-                    CobaltGlow.copy(alpha = 0.08f * pulseGlow),
+                    accents.core.copy(alpha = 0.14f * pulseGlow),
+                    accents.glow.copy(alpha = 0.08f * pulseGlow),
                     Color.Transparent,
                 ),
                 start = Offset(0f, size.height * 0.15f),
@@ -440,7 +464,7 @@ private fun OnboardingBackgroundCanvas(pulseGlow: Float, floatPhase: Float) {
         val planetRadius = size.width * 0.42f
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(Color.Transparent, CobaltGlow.copy(alpha = 0.12f * pulseGlow), ChromeSilver.copy(alpha = 0.16f), Color.Transparent),
+                colors = listOf(Color.Transparent, accents.glow.copy(alpha = 0.12f * pulseGlow), ChromeSilver.copy(alpha = 0.16f), Color.Transparent),
                 center = planetCenter,
                 radius = planetRadius,
             ),
@@ -453,8 +477,8 @@ private fun OnboardingBackgroundCanvas(pulseGlow: Float, floatPhase: Float) {
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    CobaltCore.copy(alpha = 0.36f * pulseGlow),
-                    CobaltGlow.copy(alpha = 0.16f * pulseGlow),
+                    accents.core.copy(alpha = 0.36f * pulseGlow),
+                    accents.glow.copy(alpha = 0.16f * pulseGlow),
                     Color.Transparent,
                 ),
                 center = centerGlow,
@@ -475,7 +499,7 @@ private fun OnboardingBackgroundCanvas(pulseGlow: Float, floatPhase: Float) {
             val drift = sin(floatPhase + index * 0.9f) * 6.dp.toPx()
             val alpha = 0.25f + 0.55f * ((sin(floatPhase + index * 1.4f) + 1f) * 0.5f)
             drawCircle(
-                color = if (index % 3 == 0) CobaltBright.copy(alpha = alpha) else ChromeSilver.copy(alpha = alpha * 0.8f),
+                color = if (index % 3 == 0) accents.bright.copy(alpha = alpha) else ChromeSilver.copy(alpha = alpha * 0.8f),
                 radius = if (index % 2 == 0) 2.dp.toPx() else 1.2.dp.toPx(),
                 center = Offset(size.width * xRatio, size.height * yRatio + drift),
             )
@@ -485,7 +509,7 @@ private fun OnboardingBackgroundCanvas(pulseGlow: Float, floatPhase: Float) {
         val horizonCenter = Offset(size.width * 0.5f, size.height * 0.88f)
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(CobaltGlow.copy(alpha = 0.24f * pulseGlow), Color.Transparent),
+                colors = listOf(accents.glow.copy(alpha = 0.24f * pulseGlow), Color.Transparent),
                 center = horizonCenter,
                 radius = size.width * 0.72f,
             ),
@@ -513,13 +537,13 @@ private fun OnboardingBackgroundCanvas(pulseGlow: Float, floatPhase: Float) {
         drawPath(leftRidge, Color(0xFF0C1120))
         drawPath(rightRidge, Color(0xFF0C1120))
         drawLine(
-            brush = Brush.horizontalGradient(listOf(CobaltBright.copy(alpha = 0.55f), ChromeSilver.copy(alpha = 0.25f), Color.Transparent)),
+            brush = Brush.horizontalGradient(listOf(accents.bright.copy(alpha = 0.55f), ChromeSilver.copy(alpha = 0.25f), Color.Transparent)),
             start = Offset(0f, ridgeY + 12.dp.toPx()),
             end = Offset(size.width * 0.18f, ridgeY - 14.dp.toPx()),
             strokeWidth = 1.4.dp.toPx(),
         )
         drawLine(
-            brush = Brush.horizontalGradient(listOf(Color.Transparent, ChromeSilver.copy(alpha = 0.25f), CobaltBright.copy(alpha = 0.55f))),
+            brush = Brush.horizontalGradient(listOf(Color.Transparent, ChromeSilver.copy(alpha = 0.25f), accents.bright.copy(alpha = 0.55f))),
             start = Offset(size.width * 0.78f, ridgeY - 18.dp.toPx()),
             end = Offset(size.width, ridgeY + 6.dp.toPx()),
             strokeWidth = 1.4.dp.toPx(),
@@ -529,11 +553,12 @@ private fun OnboardingBackgroundCanvas(pulseGlow: Float, floatPhase: Float) {
 
 @Composable
 private fun AccentHeadline(prefix: String, accent: String) {
+    val accents = LocalOnboardingAccents.current
     Text(
         text = buildAnnotatedString {
             append(prefix.trimEnd())
             append(" ")
-            withStyle(SpanStyle(color = CobaltBright)) { append(accent) }
+            withStyle(SpanStyle(color = accents.bright)) { append(accent) }
         },
         color = ChromeSilver,
         style = MaterialTheme.typography.headlineLarge.copy(
@@ -592,10 +617,11 @@ private fun WelcomeIntroPage(
             modifier = Modifier.fillMaxWidth().weight(1f),
             contentAlignment = Alignment.Center,
         ) {
+            val accents = LocalOnboardingAccents.current
             OrbitRingCanvas(orbitAngle = orbitAngle, pulseGlow = pulseGlow)
             MiniWallpaperCard(
                 wallpaper = wallpapers.pickOrNull(1),
-                colors = listOf(Color(0xFF0A122E), Color(0xFF14358E), Color(0xFF070B16)),
+                colors = listOf(accents.core, accents.glow, ObsidianBlack),
                 modifier = Modifier
                     .offset { IntOffset(-108.dp.roundToPx(), (-22 + sin(floatPhase) * 8).dp.roundToPx()) }
                     .graphicsLayer { rotationZ = -9f },
@@ -604,7 +630,7 @@ private fun WelcomeIntroPage(
             )
             MiniWallpaperCard(
                 wallpaper = wallpapers.pickOrNull(2),
-                colors = listOf(Color(0xFF0E1B3B), Color(0xFF285BFF), Color(0xFF080D1B)),
+                colors = listOf(accents.core, accents.bright, ObsidianBlack),
                 modifier = Modifier
                     .offset { IntOffset(104.dp.roundToPx(), (-44 + sin(floatPhase + 1.8f) * 9).dp.roundToPx()) }
                     .graphicsLayer { rotationZ = 10f },
@@ -613,7 +639,7 @@ private fun WelcomeIntroPage(
             )
             MiniWallpaperCard(
                 wallpaper = wallpapers.pickOrNull(3),
-                colors = listOf(Color(0xFF10192D), Color(0xFF1E44A8), Color(0xFF090D18)),
+                colors = listOf(ObsidianCard, accents.glow, ObsidianBlack),
                 modifier = Modifier
                     .offset { IntOffset(96.dp.roundToPx(), (68 + sin(floatPhase + 3.4f) * 7).dp.roundToPx()) }
                     .graphicsLayer { rotationZ = 6f },
@@ -662,9 +688,10 @@ private fun DiscoverPage(
             modifier = Modifier.fillMaxWidth().weight(1f),
             contentAlignment = Alignment.Center,
         ) {
+            val accents = LocalOnboardingAccents.current
             Canvas(modifier = Modifier.fillMaxWidth().height(220.dp)) {
                 drawArc(
-                    brush = Brush.horizontalGradient(listOf(Color.Transparent, CobaltBright.copy(alpha = 0.7f * pulseGlow), Color.Transparent)),
+                    brush = Brush.horizontalGradient(listOf(Color.Transparent, accents.bright.copy(alpha = 0.7f * pulseGlow), Color.Transparent)),
                     startAngle = 15f,
                     sweepAngle = 150f,
                     useCenter = false,
@@ -674,10 +701,10 @@ private fun DiscoverPage(
                 )
             }
             val cards = listOf(
-                Triple(-16f, -88f, listOf(Color(0xFF0A1438), Color(0xFF1B45B8))),
+                Triple(-16f, -88f, listOf(accents.core, accents.glow)),
                 Triple(-8f, -44f, listOf(Color(0xFF1A1E28), Color(0xFF474E5E))),
-                Triple(8f, 44f, listOf(Color(0xFF0B1C4C), Color(0xFF285AFF))),
-                Triple(16f, 88f, listOf(Color(0xFF091026), Color(0xFF173A9C))),
+                Triple(8f, 44f, listOf(accents.core, accents.bright)),
+                Triple(16f, 88f, listOf(ObsidianCard, accents.glow)),
             )
             cards.forEachIndexed { idx, (rot, xOff, colors) ->
                 val bob = sin(floatPhase + idx * 1.1f) * 4f
@@ -693,7 +720,7 @@ private fun DiscoverPage(
             }
             MiniWallpaperCard(
                 wallpaper = wallpapers.pickOrNull(8),
-                colors = listOf(Color(0xFF0B1E52), Color(0xFF3366FF), Color(0xFF060B18)),
+                colors = listOf(accents.core, accents.bright, ObsidianBlack),
                 modifier = Modifier.offset { IntOffset(0, (sin(floatPhase) * 6).dp.roundToPx()) },
                 width = 114.dp,
                 height = 216.dp,
@@ -745,7 +772,7 @@ private fun PersonalizePage(
                         .fillMaxSize()
                         .padding(6.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .background(Brush.verticalGradient(listOf(Color(0xFF091432), CobaltCore.copy(alpha = 0.65f), ObsidianBlack))),
+                        .background(Brush.verticalGradient(listOf(ObsidianCard, LocalOnboardingAccents.current.core.copy(alpha = 0.65f), ObsidianBlack))),
                 ) {
                     wallpapers.pickOrNull(10)?.let { backWall ->
                         AsyncImage(
@@ -812,14 +839,15 @@ private fun PermissionsPage(
             modifier = Modifier.size(116.dp),
             contentAlignment = Alignment.Center,
         ) {
+            val accents = LocalOnboardingAccents.current
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawCircle(
-                    brush = Brush.radialGradient(listOf(CobaltBright.copy(alpha = 0.35f * pulseGlow), Color.Transparent)),
+                    brush = Brush.radialGradient(listOf(accents.bright.copy(alpha = 0.35f * pulseGlow), Color.Transparent)),
                     radius = size.minDimension * 0.5f,
                 )
                 rotate(orbitAngle) {
                     drawArc(
-                        brush = Brush.sweepGradient(listOf(Color.Transparent, CobaltBright, ChromeSilver, Color.Transparent)),
+                        brush = Brush.sweepGradient(listOf(Color.Transparent, accents.bright, ChromeSilver, Color.Transparent)),
                         startAngle = 0f,
                         sweepAngle = 220f,
                         useCenter = false,
@@ -889,6 +917,7 @@ private fun OnboardingPermissionCard(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val cardShape = RoundedCornerShape(20.dp)
+    val accents = LocalOnboardingAccents.current
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
@@ -900,7 +929,7 @@ private fun OnboardingPermissionCard(
         color = ObsidianCard.copy(alpha = 0.78f),
         border = BorderStroke(
             width = 1.dp,
-            color = if (granted) CobaltBright.copy(alpha = 0.65f) else ChromeSilver.copy(alpha = 0.24f),
+            color = if (granted) accents.bright.copy(alpha = 0.65f) else ChromeSilver.copy(alpha = 0.24f),
         ),
     ) {
         Row(
@@ -909,15 +938,15 @@ private fun OnboardingPermissionCard(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = if (granted) CobaltGlow.copy(alpha = 0.22f) else ChromeSilver.copy(alpha = 0.08f),
+                shape = RoundedCornerShape(concentricCornerRadius(20.dp, 14.dp)),
+                color = if (granted) accents.glow.copy(alpha = 0.22f) else ChromeSilver.copy(alpha = 0.08f),
                 modifier = Modifier.size(42.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = if (granted) CobaltBright else ChromeSilver,
+                        tint = if (granted) accents.bright else ChromeSilver,
                         modifier = Modifier.size(22.dp),
                     )
                 }
@@ -939,7 +968,7 @@ private fun OnboardingPermissionCard(
                 Icon(
                     imageVector = Icons.Outlined.CheckCircle,
                     contentDescription = stringResource(R.string.permission_granted),
-                    tint = CobaltBright,
+                    tint = accents.bright,
                     modifier = Modifier.size(22.dp),
                 )
             } else {
@@ -956,6 +985,7 @@ private fun OnboardingPermissionCard(
 
 @Composable
 private fun OrbitRingCanvas(orbitAngle: Float, pulseGlow: Float) {
+    val accents = LocalOnboardingAccents.current
     Canvas(modifier = Modifier.size(260.dp)) {
         val rad = orbitAngle * (PI.toFloat() / 180f)
         val rx = size.width * 0.46f
@@ -964,7 +994,7 @@ private fun OrbitRingCanvas(orbitAngle: Float, pulseGlow: Float) {
         rotate(degrees = -14f, pivot = center) {
             drawOval(
                 brush = Brush.sweepGradient(
-                    listOf(Color.Transparent, CobaltBright.copy(alpha = 0.85f * pulseGlow), ChromeSilver.copy(alpha = 0.5f), Color.Transparent),
+                    listOf(Color.Transparent, accents.bright.copy(alpha = 0.85f * pulseGlow), ChromeSilver.copy(alpha = 0.5f), Color.Transparent),
                     center = center,
                 ),
                 topLeft = Offset(center.x - rx, center.y - ry),
@@ -973,7 +1003,7 @@ private fun OrbitRingCanvas(orbitAngle: Float, pulseGlow: Float) {
             )
             val dotX = center.x + cos(rad) * rx
             val dotY = center.y + sin(rad) * ry
-            drawCircle(color = CobaltBright, radius = 4.dp.toPx(), center = Offset(dotX, dotY))
+            drawCircle(color = accents.bright, radius = 4.dp.toPx(), center = Offset(dotX, dotY))
             drawCircle(color = ChromeSilver, radius = 1.8.dp.toPx(), center = Offset(dotX, dotY))
         }
     }
@@ -998,7 +1028,7 @@ private fun HeroPhoneMockup(
                 .fillMaxSize()
                 .padding(7.dp)
                 .clip(RoundedCornerShape(22.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFF0A1432), Color(0xFF1A43B5), Color(0xFF070B14)))),
+                .background(Brush.verticalGradient(listOf(ObsidianCard, LocalOnboardingAccents.current.glow, ObsidianBlack))),
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val peak = Path().apply {
