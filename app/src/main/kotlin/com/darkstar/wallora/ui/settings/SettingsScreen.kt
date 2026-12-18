@@ -143,11 +143,12 @@ fun SettingsScreen(
     contentPadding: PaddingValues,
     preferences: PreferencesStore,
     imageCache: ImageCacheManager,
+    onSubpageVisibilityChanged: (Boolean) -> Unit = {},
     onSupportSheetVisibilityChanged: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var selectedCategoryName by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedCategoryName by remember { mutableStateOf<String?>(null) }
     var categoryTransitionDirection by remember { mutableIntStateOf(1) }
     fun openCategory(category: SettingsCategory) {
         categoryTransitionDirection = 1
@@ -169,6 +170,7 @@ fun SettingsScreen(
     var showNoUpdateDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(selectedCategory) {
+        onSubpageVisibilityChanged(selectedCategory != null)
         cacheSize = withContext(Dispatchers.IO) { imageCache.formattedBreakdown() }
     }
 
@@ -327,18 +329,8 @@ fun SettingsScreen(
                         .padding(top = 4.dp, bottom = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val backInteraction = remember { MutableInteractionSource() }
-                    IconButton(
-                        onClick = { closeCategory() },
-                        interactionSource = backInteraction,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .bouncePress(backInteraction)
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f), CircleShape),
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
-                    }
-                    Spacer(Modifier.width(12.dp))
+                    SettingsBackButton(onClick = { closeCategory() })
+                    Spacer(Modifier.width(16.dp))
                     Text(
                         text = categoryTitle(category),
                         style = MaterialTheme.typography.headlineSmall,
@@ -718,6 +710,25 @@ private fun AppearanceToggle(checked: Boolean, onCheckedChange: (Boolean) -> Uni
             shadowElevation = 2.dp,
             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)),
         ) {}
+    }
+}
+
+@Composable
+private fun SettingsBackButton(onClick: () -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
+    IconButton(
+        onClick = onClick,
+        interactionSource = interactionSource,
+        modifier = Modifier
+            .size(38.dp)
+            .bouncePress(interactionSource)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f), CircleShape),
+    ) {
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = stringResource(R.string.back),
+            modifier = Modifier.size(20.dp),
+        )
     }
 }
 

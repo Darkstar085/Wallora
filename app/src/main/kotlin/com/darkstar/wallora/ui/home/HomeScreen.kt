@@ -13,6 +13,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -155,31 +157,25 @@ fun HomeScreen(repository: WallpaperRepository, favoriteStore: FavoriteStore, co
         ),
         label = "pullRefreshOffset",
     )
-    val indicatorScale by animateFloatAsState(
-        targetValue = if (refreshing || pullToRefreshState.distanceFraction > 0.05f) 1f else 0f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
-        label = "pullIndicatorScale",
-    )
-
     PullToRefreshBox(
         isRefreshing = refreshing,
         onRefresh = ::refresh,
         state = pullToRefreshState,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().clipToBounds(),
         indicator = {
-            PullToRefreshDefaults.Indicator(
-                state = pullToRefreshState,
-                isRefreshing = refreshing,
+            Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
+                    .padding(top = contentPadding.calculateTopPadding())
                     .graphicsLayer {
-                        scaleX = indicatorScale
-                        scaleY = indicatorScale
+                        alpha = if (refreshing || pullToRefreshState.distanceFraction > 0.02f) 1f else 0f
                     },
-            )
+            ) {
+                PullToRefreshDefaults.Indicator(
+                    state = pullToRefreshState,
+                    isRefreshing = refreshing,
+                )
+            }
         },
     ) {
     CompositionLocalProvider(LocalOverscrollFactory provides null) {
@@ -301,8 +297,15 @@ private fun FeaturedCarousel(wallpapers: List<Wallpaper>, favoriteStore: Favorit
                     360.dp.roundToPx().coerceAtLeast(720) to dimensionResource(R.dimen.featured_height).roundToPx().coerceAtLeast(640)
                 }
                 WallpaperImage(wallpaper, Modifier.fillMaxSize(), ContentScale.Crop, targetSizePx = featuredThumbPx)
-                val favBg = if (LocalLiquidGlassEnabled.current) androidx.compose.ui.graphics.Color.Transparent else colorResource(R.color.favorite_scrim)
-                IconButton(onClick = { favoriteStore.toggle(wallpaper.id) }, modifier = Modifier.align(Alignment.TopEnd).padding(favPad).walloraGlass(favShape, Glass.Clear.dimmed().interactive()).background(favBg, favShape)) {
+                val favBg = colorResource(R.color.favorite_scrim)
+                IconButton(
+                    onClick = { favoriteStore.toggle(wallpaper.id) },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(favPad)
+                        .background(favBg, favShape)
+                        .border(0.75.dp, Color.White.copy(alpha = 0.18f), favShape),
+                ) {
                     AnimatedContent(
                         targetState = isFav,
                         transitionSpec = { (fadeIn(tween(180)) + scaleIn(initialScale = 0.82f, animationSpec = tween(180))) togetherWith (fadeOut(tween(120)) + scaleOut(targetScale = 0.82f, animationSpec = tween(120))) },

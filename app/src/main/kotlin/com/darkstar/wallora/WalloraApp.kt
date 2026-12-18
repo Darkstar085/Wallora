@@ -1,12 +1,17 @@
 package com.darkstar.wallora
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -85,6 +90,7 @@ fun WalloraApp(preferences: PreferencesStore) {
     var selectedTab by remember { mutableStateOf(AppTab.HOME) }
     var selectedWallpaper by remember { mutableStateOf<Wallpaper?>(null) }
     var supportSheetVisible by remember { mutableStateOf(false) }
+    var settingsSubpageVisible by remember { mutableStateOf(false) }
     var launchUpdate by remember { mutableStateOf<AppUpdate?>(null) }
     val favoriteIds by favorites.favoriteIds.collectAsState()
     val glassBackdrop = rememberGlassBackdrop()
@@ -120,7 +126,24 @@ fun WalloraApp(preferences: PreferencesStore) {
     ) {
         Box(Modifier.fillMaxSize()) {
             Scaffold(bottomBar = {
-            if (selectedWallpaper == null && !supportSheetVisible) {
+            AnimatedVisibility(
+                visible = selectedWallpaper == null && !supportSheetVisible && !(selectedTab == AppTab.SETTINGS && settingsSubpageVisible),
+                enter = slideInVertically(
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                ) { it } + fadeIn(tween(220)) + scaleIn(
+                    initialScale = 0.92f,
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                ),
+                exit = slideOutVertically(
+                    animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                ) { it } + fadeOut(tween(160)) + scaleOut(
+                    targetScale = 0.92f,
+                    animationSpec = tween(160),
+                ),
+            ) {
                 val barShape = RoundedCornerShape(dimensionResource(R.dimen.bottom_bar_corner_radius))
                 Surface(
                     Modifier
@@ -179,7 +202,13 @@ fun WalloraApp(preferences: PreferencesStore) {
                             AppTab.HOME -> HomeScreen(repository, favorites, padding) { selectedWallpaper = it }
                             AppTab.FAVORITES -> FavoritesScreen(repository, favorites, padding) { selectedWallpaper = it }
                             AppTab.SETTINGS -> CompositionLocalProvider(LocalLiquidGlassEnabled provides false) {
-                                SettingsScreen(padding, preferences, imageCache) { supportSheetVisible = it }
+                                SettingsScreen(
+                                    contentPadding = padding,
+                                    preferences = preferences,
+                                    imageCache = imageCache,
+                                    onSubpageVisibilityChanged = { settingsSubpageVisible = it },
+                                    onSupportSheetVisibilityChanged = { supportSheetVisible = it },
+                                )
                             }
                         }
                     }
