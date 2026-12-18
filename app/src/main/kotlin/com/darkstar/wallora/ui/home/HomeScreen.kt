@@ -1,5 +1,6 @@
 package com.darkstar.wallora.ui.home
 
+import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -60,6 +61,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
@@ -75,6 +77,8 @@ import androidx.compose.ui.res.integerResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.darkstar.wallora.R
@@ -93,6 +97,7 @@ import com.darkstar.wallora.ui.theme.walloraGlass
 import io.github.itshedimisawi.vitro.Glass
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.absoluteValue
 
 @Composable
 fun HomeScreen(repository: WallpaperRepository, favoriteStore: FavoriteStore, contentPadding: PaddingValues, onWallpaperClick: (Wallpaper) -> Unit) {
@@ -227,7 +232,10 @@ fun HomeScreen(repository: WallpaperRepository, favoriteStore: FavoriteStore, co
                     horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.tiny_spacing)),
                 ) {
                     lazyItems(categories) { category ->
-                        val chipShape = RoundedCornerShape(dimensionResource(R.dimen.category_corner_radius))
+                        val chipOuterRadius = 20.dp
+                        val chipShape = RoundedCornerShape(chipOuterRadius)
+                        val chipInset = 4.dp
+                        val innerChipShape = RoundedCornerShape(concentricCornerRadius(chipOuterRadius, chipInset, 0.85.dp))
                         val isSelected = selectedCategory == category
                         val liquidGlass = LocalLiquidGlassEnabled.current
                         Surface(
@@ -244,16 +252,43 @@ fun HomeScreen(repository: WallpaperRepository, favoriteStore: FavoriteStore, co
                                 else -> MaterialTheme.colorScheme.surfaceVariant
                             },
                             contentColor = when {
+                                liquidGlass && isSelected -> MaterialTheme.colorScheme.primary
                                 liquidGlass -> MaterialTheme.colorScheme.onSurface
                                 isSelected -> MaterialTheme.colorScheme.onPrimary
                                 else -> MaterialTheme.colorScheme.onSurface
                             },
                         ) {
-                            Text(
-                                category,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                modifier = Modifier.padding(horizontal = dimensionResource(R.dimen.chip_horizontal_padding), vertical = dimensionResource(R.dimen.chip_vertical_padding)),
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .padding(if (liquidGlass && isSelected) chipInset else 0.dp)
+                                    .then(
+                                        if (liquidGlass && isSelected) {
+                                            Modifier.background(
+                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                                                innerChipShape,
+                                            )
+                                        } else {
+                                            Modifier
+                                        },
+                                    )
+                                    .padding(
+                                        horizontal = if (liquidGlass && isSelected) {
+                                            dimensionResource(R.dimen.chip_horizontal_padding) - chipInset
+                                        } else {
+                                            dimensionResource(R.dimen.chip_horizontal_padding)
+                                        },
+                                        vertical = if (liquidGlass && isSelected) {
+                                            dimensionResource(R.dimen.chip_vertical_padding) - chipInset
+                                        } else {
+                                            dimensionResource(R.dimen.chip_vertical_padding)
+                                        },
+                                    ),
+                            ) {
+                                Text(
+                                    category,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                )
+                            }
                         }
                     }
                 }
@@ -279,39 +314,71 @@ private fun FeaturedCarousel(wallpapers: List<Wallpaper>, favoriteStore: Favorit
             if (!pagerState.isScrollInProgress) pagerState.animateScrollToPage((pagerState.currentPage + 1) % wallpapers.size)
         }
     }
-    HorizontalPager(state = pagerState, modifier = Modifier.fillMaxWidth().height(dimensionResource(R.dimen.featured_height)), pageSpacing = dimensionResource(R.dimen.pager_page_spacing)) { page ->
+    HorizontalPager(
+        state = pagerState,
+        modifier = Modifier.fillMaxWidth().height(dimensionResource(R.dimen.featured_height)),
+        contentPadding = PaddingValues(horizontal = 64.dp),
+        pageSpacing = (-14).dp,
+        beyondViewportPageCount = 2,
+    ) { page ->
         val wallpaper = wallpapers[page]
         val featuredRadius = dimensionResource(R.dimen.featured_corner_radius)
         val favPad = dimensionResource(R.dimen.favorite_button_padding)
         val favShape = RoundedCornerShape(concentricCornerRadius(featuredRadius, favPad))
         val isFav = wallpaper.id in favoriteIds
+        val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
+            .absoluteValue
+            .coerceIn(0f, 1f)
+        val scale = lerp(1f, 0.84f, pageOffset)
+        val cardAlpha = lerp(1f, 0.72f, pageOffset)
+        val blurRadius = lerp(0f, 8f, pageOffset).dp
+        val blurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && blurRadius > 0.2.dp) {
+            Modifier.blur(blurRadius)
+        } else {
+            Modifier
+        }
+
         Surface(
             onClick = { onWallpaperClick(wallpaper) },
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(1f - pageOffset)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    alpha = cardAlpha
+                },
             shape = RoundedCornerShape(featuredRadius),
             color = MaterialTheme.colorScheme.surfaceContainer,
             border = BorderStroke(0.75.dp, alphaBorderColor()),
         ) {
-            Box {
+            Box(modifier = Modifier.fillMaxSize().then(blurModifier)) {
                 val featuredThumbPx = with(LocalDensity.current) {
-                    360.dp.roundToPx().coerceAtLeast(720) to dimensionResource(R.dimen.featured_height).roundToPx().coerceAtLeast(640)
+                    240.dp.roundToPx().coerceAtLeast(480) to dimensionResource(R.dimen.featured_height).roundToPx().coerceAtLeast(500)
                 }
                 WallpaperImage(wallpaper, Modifier.fillMaxSize(), ContentScale.Crop, targetSizePx = featuredThumbPx)
+                if (pageOffset > 0.02f) {
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = pageOffset * 0.28f)))
+                }
                 val favBg = colorResource(R.color.favorite_scrim)
-                IconButton(
-                    onClick = { favoriteStore.toggle(wallpaper.id) },
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(favPad)
-                        .background(favBg, favShape)
-                        .border(0.75.dp, Color.White.copy(alpha = 0.18f), favShape),
-                ) {
-                    AnimatedContent(
-                        targetState = isFav,
-                        transitionSpec = { (fadeIn(tween(180)) + scaleIn(initialScale = 0.82f, animationSpec = tween(180))) togetherWith (fadeOut(tween(120)) + scaleOut(targetScale = 0.82f, animationSpec = tween(120))) },
-                        label = "featuredFavIcon",
-                    ) { fav ->
-                        Icon(if (fav) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, contentDescription = stringResource(if (fav) R.string.remove_from_favorites else R.string.add_to_favorites), tint = colorResource(R.color.preview_text))
+                val favAlpha = (1f - pageOffset * 2.2f).coerceIn(0f, 1f)
+                if (favAlpha > 0.02f) {
+                    IconButton(
+                        onClick = { favoriteStore.toggle(wallpaper.id) },
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(favPad)
+                            .graphicsLayer { alpha = favAlpha }
+                            .background(favBg, favShape)
+                            .border(0.75.dp, Color.White.copy(alpha = 0.18f), favShape),
+                    ) {
+                        AnimatedContent(
+                            targetState = isFav,
+                            transitionSpec = { (fadeIn(tween(180)) + scaleIn(initialScale = 0.82f, animationSpec = tween(180))) togetherWith (fadeOut(tween(120)) + scaleOut(targetScale = 0.82f, animationSpec = tween(120))) },
+                            label = "featuredFavIcon",
+                        ) { fav ->
+                            Icon(if (fav) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, contentDescription = stringResource(if (fav) R.string.remove_from_favorites else R.string.add_to_favorites), tint = colorResource(R.color.preview_text))
+                        }
                     }
                 }
             }
