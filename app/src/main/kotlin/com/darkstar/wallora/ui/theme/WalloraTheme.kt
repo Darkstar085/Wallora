@@ -57,7 +57,7 @@ import io.github.itshedimisawi.vitro.LocalGlassDarkTheme
 import io.github.itshedimisawi.vitro.glassEffect
 
 val LocalAccentBrush = staticCompositionLocalOf {
-    Brush.horizontalGradient(listOf(Color(0xFFE92B2B), Color(0xFFFF7043)))
+    Brush.horizontalGradient(listOf(Color(0xFF1D4ED8), Color(0xFF3B82F6)))
 }
 
 val LocalLiquidGlassEnabled = staticCompositionLocalOf { true }
@@ -179,12 +179,12 @@ fun accentGradientColors(gradient: AccentGradient): List<Color> = when (gradient
     AccentGradient.PEACH -> listOf(Color(0xFFFF7E5F), Color(0xFFFEB47B))
     AccentGradient.EMERALD -> listOf(Color(0xFF11998E), Color(0xFF38EF7D))
     AccentGradient.CHERRY -> listOf(Color(0xFFFF2D55), Color(0xFFFFA600))
-    AccentGradient.ROYAL -> listOf(Color(0xFF56CCF2), Color(0xFF2F80ED))
+    AccentGradient.ROYAL -> listOf(Color(0xFF1D4ED8), Color(0xFF3B82F6))
     AccentGradient.AMBER -> listOf(Color(0xFFFF6EC7), Color(0xFFFF9A44))
     AccentGradient.MINT -> listOf(Color(0xFF0F2027), Color(0xFF203A43))
     AccentGradient.ROSE -> listOf(Color(0xFFA18CD1), Color(0xFFFBC2EB))
     AccentGradient.INDIGO -> listOf(Color(0xFFFF9966), Color(0xFFFF5E62))
-    AccentGradient.CUSTOM -> listOf(Color(0xFFE92DE2), Color(0xFF4A00E0))
+    AccentGradient.CUSTOM -> listOf(Color(0xFF1D4ED8), Color(0xFF93C5FD))
 }
 
 @Composable

@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/Material%203-Expressive-6750A4?style=for-the-badge&logo=materialdesign&logoColor=white" alt="Material 3 Expressive">
   <img src="https://img.shields.io/github/v/release/Darkstar085/Wallora?style=for-the-badge&label=Latest%20Release&color=FF6F00" alt="Latest Release">
   <img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Darkstar085/Wallora/main/.github/badges/downloads.json&style=for-the-badge&label=APK%20Downloads" alt="APK Downloads">
-  <img src="https://img.shields.io/github/license/Darkstar085/Wallora?style=for-the-badge&color=E91E63" alt="MIT License">
+  <img src="https://img.shields.io/badge/License-MIT-E91E63?style=for-the-badge" alt="MIT License">
 </p>
 
 </div>

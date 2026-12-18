@@ -28,7 +28,7 @@ class PreferencesStore(context: Context) {
     var accentStyle by mutableStateOf(readEnum(KEY_ACCENT_STYLE, AccentStyle.SOLID))
         private set
 
-    var accentGradient by mutableStateOf(readEnum(KEY_ACCENT_GRADIENT, AccentGradient.SUNSET))
+    var accentGradient by mutableStateOf(readEnum(KEY_ACCENT_GRADIENT, AccentGradient.OCEAN))
         private set
 
     var customGradientStart by mutableIntStateOf(preferences.getInt(KEY_CUSTOM_GRADIENT_START, DEFAULT_GRADIENT_START))
@@ -119,8 +119,8 @@ class PreferencesStore(context: Context) {
         private const val KEY_LIQUID_GLASS = "liquid_glass"
         private const val KEY_DOWNLOAD_LOCATION = "download_location_uri"
         private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
-        const val DEFAULT_ACCENT_COLOR = 0xFF7E57C2.toInt()
-        const val DEFAULT_GRADIENT_START = 0xFF667EEA.toInt()
-        const val DEFAULT_GRADIENT_END = 0xFF764BA2.toInt()
+        const val DEFAULT_ACCENT_COLOR = 0xFF3B82F6.toInt()
+        const val DEFAULT_GRADIENT_START = 0xFF1D4ED8.toInt()
+        const val DEFAULT_GRADIENT_END = 0xFF3B82F6.toInt()
     }
 }
