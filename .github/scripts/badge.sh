@@ -21,11 +21,11 @@ total=$(
 )
 
 kotlin_version=$(
-  sed -nE 's/.*id\("org\.jetbrains\.kotlin\.plugin\.compose"\)\s+version\s+"([^"]+)".*/\1/p' build.gradle.kts | head -n 1
+  sed -nE 's/^kotlin[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' gradle/libs.versions.toml | head -n 1
 )
 
 if [[ ! "$kotlin_version" =~ ^[0-9]+(\.[0-9]+){1,3}([.-][A-Za-z0-9.-]+)?$ ]]; then
-  echo "Could not read a valid Kotlin version from build.gradle.kts" >&2
+  echo "Could not read a valid Kotlin version from gradle/libs.versions.toml" >&2
   exit 1
 fi
 
