@@ -51,6 +51,7 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
@@ -258,30 +259,17 @@ fun HomeScreen(repository: WallpaperRepository, favoriteStore: FavoriteStore, co
                                 else -> MaterialTheme.colorScheme.onSurface
                             },
                         ) {
+                            val activeInset = if (liquidGlass && isSelected) chipInset else 0.dp
                             Box(
                                 modifier = Modifier
-                                    .padding(if (liquidGlass && isSelected) chipInset else 0.dp)
-                                    .then(
-                                        if (liquidGlass && isSelected) {
-                                            Modifier.background(
-                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                                                innerChipShape,
-                                            )
-                                        } else {
-                                            Modifier
-                                        },
+                                    .padding(activeInset)
+                                    .background(
+                                        color = if (liquidGlass && isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Color.Transparent,
+                                        shape = innerChipShape,
                                     )
                                     .padding(
-                                        horizontal = if (liquidGlass && isSelected) {
-                                            dimensionResource(R.dimen.chip_horizontal_padding) - chipInset
-                                        } else {
-                                            dimensionResource(R.dimen.chip_horizontal_padding)
-                                        },
-                                        vertical = if (liquidGlass && isSelected) {
-                                            dimensionResource(R.dimen.chip_vertical_padding) - chipInset
-                                        } else {
-                                            dimensionResource(R.dimen.chip_vertical_padding)
-                                        },
+                                        horizontal = dimensionResource(R.dimen.chip_horizontal_padding) - activeInset,
+                                        vertical = dimensionResource(R.dimen.chip_vertical_padding) - activeInset,
                                     ),
                             ) {
                                 Text(
@@ -326,9 +314,13 @@ private fun FeaturedCarousel(wallpapers: List<Wallpaper>, favoriteStore: Favorit
         val favPad = dimensionResource(R.dimen.favorite_button_padding)
         val favShape = RoundedCornerShape(concentricCornerRadius(featuredRadius, favPad))
         val isFav = wallpaper.id in favoriteIds
-        val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
-            .absoluteValue
-            .coerceIn(0f, 1f)
+        val pageOffset by remember(page) {
+            derivedStateOf {
+                ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
+                    .absoluteValue
+                    .coerceIn(0f, 1f)
+            }
+        }
         val scale = lerp(1f, 0.84f, pageOffset)
         val cardAlpha = lerp(1f, 0.72f, pageOffset)
         val blurRadius = lerp(0f, 8f, pageOffset).dp

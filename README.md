@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <strong>Beautiful wallpapers. Simple experience.</strong><br>
+  <strong>Minimal wallpapers for Android.</strong><br>
   An open-source Android wallpaper app built with Kotlin and Jetpack Compose.
 </p>
 
@@ -25,7 +25,7 @@
 
 ## Features
 
-- Browse curated wallpapers and filter by collection
+- Browse wallpapers and filter by collection
 - Save wallpapers to Favorites for quick access
 - Full-screen swipeable preview with double-tap zoom
 - Download wallpapers to `Pictures/Wallora` or a custom folder with notifications
