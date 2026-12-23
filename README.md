@@ -25,15 +25,23 @@
 
 ## Features
 
-- Browse wallpapers and filter by collection
+- Browse wallpapers, filter by collection, and preview featured picks in a depth carousel
 - Save wallpapers to Favorites for quick access
 - Full-screen swipeable preview with double-tap zoom
-- Download wallpapers to `Pictures/Wallora` or a custom folder with notifications
+- Thumbnail-first grid loading with particle skeleton placeholders and full-resolution preview on open
+- Cancellable and resumable wallpaper downloads to `Pictures/Wallora` or a custom folder
 - Apply wallpapers directly to the Home screen, Lock screen, or both
+- Guided welcome flow for onboarding and required permissions
 - In-app update checks via `app-release.json` and SHA-256 verified downloads from GitHub Releases
-- Material 3 theming with Pure Black AMOLED, dynamic colors, custom accents, Outfit typography, and Vitro liquid glass
+- Material 3 theming with Pure Black AMOLED, dynamic colors, blue default accent, custom presets, Outfit typography, and Vitro liquid glass
 
 ## Screenshots
+
+<p align="center">
+  <img src=".github/assets/onboard_1.png" width="31%" alt="Wallora Onboarding welcome">
+  <img src=".github/assets/onboard_2.png" width="31%" alt="Wallora Onboarding setup">
+  <img src=".github/assets/onboard_3.png" width="31%" alt="Wallora Onboarding preview">
+</p>
 
 <p align="center">
   <img src=".github/assets/home.png" width="31%" alt="Wallora Home screen">
@@ -43,7 +51,7 @@
 
 <p align="center">
   <img src=".github/assets/settings.png" width="31%" alt="Wallora Settings hub">
-  <img src=".github/assets/appearnce.png" width="31%" alt="Wallora Appearance settings">
+  <img src=".github/assets/appearance.png" width="31%" alt="Wallora Appearance settings">
   <img src=".github/assets/about.png" width="31%" alt="Wallora About screen">
 </p>
 
@@ -78,6 +86,7 @@ Wallora/
         ├── components/     # Shared cards and glass dialogs/sheets
         ├── favorites/      # Saved wallpapers screen
         ├── home/           # Featured carousel, collection chips, and grid
+        ├── onboarding/     # Welcome flow and permission prompts
         ├── preview/        # Full-screen pager, zoom, apply, and download actions
         ├── settings/       # Hub, appearance, storage, system, and about screens
         └── theme/          # Colors, Outfit typography, shapes, and glass helpers
